@@ -41,6 +41,7 @@ Live versions:
 - **Timesheets:** weekly grid of agents by day. Click an agent to see their entries, then click an entry to view, edit or delete it.
 - **Payslips:**
   - Enter the USD to PHP exchange rate.
+  - A **Total net pay** card under the exchange rate shows the sum of all agents' net pay for the selected cutoff, with payslip count, hours, and released vs draft amounts.
   - Optional **weekend rate (Sat–Sun)** for USD/hr rates. Hours on timesheet entries dated Saturday or Sunday are paid at the weekend rate; the payslip then shows two lines for that client (Mon–Fri and Sat–Sun). Turn it on with the Yes/No switch in the Weekend rate column, then enter the rate; switching it off pays weekends at the regular rate. A shift counts on the date it started.
   - Rates are grouped by agent: each agent has a header row (name and number of clients) with their client rates underneath.
   - Remove a rate that is no longer needed with the **(−)** button next to the client's name (asks to confirm first). A rate can only be removed if the agent has never logged hours for that client; otherwise the button is disabled or explains why.
