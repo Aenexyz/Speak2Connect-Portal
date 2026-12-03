@@ -32,8 +32,8 @@ Live versions:
 - **Payslips:** shows payslips once the admin releases them.
 
 **Admin** (Payslips: payroll admin only)
-- **Contracts** (both admin types): **Active** and **Ended** sub-tabs, grouped by agent, with search. Each contract has the agent, client, agent rate (USD/hr or PHP/week), client bid rate (USD/hr), the margin when both are hourly, and start/end dates.
-  - **New contract** asks for agent, client name, agent rate, client bid rate and start date. It blocks a second active contract for the same agent and client, and also sets the agent's payroll rate for that client (Payslips → Rates per client). Changing that rate later in Rates per client updates the active contract too.
+- **Contracts** (both admin types): **Active** and **Ended** sub-tabs, grouped by agent, with search. Each contract shows client, type (**Hourly** or **Milestone**), agent rate (USD/hr or PHP/week), client billing (USD/hr bid for hourly, fixed USD/week for milestone), Upwork fee %, margin after the Upwork fee, and start/end dates. Margin is the client payment after the fee minus the agent's pay: per hour for hourly contracts, per week for milestone contracts (assuming a 40-hour week for hourly-paid agents; PHP rates use the current exchange rate).
+  - **New contract** asks for agent, client name, contract type, agent rate, client bid rate (hourly) or milestone amount per week (milestone), Upwork fee % and start date. It blocks a second active contract for the same agent and client, and also sets the agent's payroll rate for that client (Payslips → Rates per client). Changing that rate later in Rates per client updates the active contract too.
   - **End contract** asks for an end date and moves the contract to Ended. The agent can no longer log hours for that client.
   - The first time an admin opens the portal after contracts were added, active contracts are created automatically from existing rates and timesheets (client bid rate left as "Not set").
 - **Notifications** for availability submissions.
