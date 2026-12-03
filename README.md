@@ -28,10 +28,14 @@ Live versions:
 - A Vocaroo voice-recording link is required. The freelancer ticks a box to confirm the recording is 1 minute or shorter.
 - **Profile photo:** upload, change or remove a photo; it is cropped to a square and resized before saving. Until a photo is added, the Profile tab shows a notice: "Recommended: add a professional-looking photo". Admins see the photo in the agents list and profiles.
 - **Profile:** portfolio and availability to work. Instead of a weekly schedule, a freelancer can choose **Not available at the moment**, with an optional return date and note; the admin is notified and sees them under a separate **Not available at the moment** sub-tab of Available agents. The freelancer picks a time zone and sets hours for each day, then submits. Submitting notifies the admin.
-- **Submit timesheet:** client name, date, time in, time out and breaks; total hours are worked out automatically. "+ Add client hours" logs several clients on the same day. Times for different clients may overlap, and shifts can run past midnight. Each entry can be edited or removed.
+- **Submit timesheet:** the client name is a dropdown of the agent's **active contracts** (an agent with no contracts yet can type the name); plus date, time in, time out and breaks; total hours are worked out automatically. "+ Add client hours" logs several clients on the same day. Times for different clients may overlap, and shifts can run past midnight. Each entry can be edited or removed.
 - **Payslips:** shows payslips once the admin releases them.
 
 **Admin** (Payslips: payroll admin only)
+- **Contracts** (both admin types): **Active** and **Ended** sub-tabs, grouped by agent, with search. Each contract has the agent, client, agent rate (USD/hr or PHP/week), client bid rate (USD/hr), the margin when both are hourly, and start/end dates.
+  - **New contract** asks for agent, client name, agent rate, client bid rate and start date. It blocks a second active contract for the same agent and client, and also sets the agent's payroll rate for that client (Payslips → Rates per client). Changing that rate later in Rates per client updates the active contract too.
+  - **End contract** asks for an end date and moves the contract to Ended. The agent can no longer log hours for that client.
+  - The first time an admin opens the portal after contracts were added, active contracts are created automatically from existing rates and timesheets (client bid rate left as "Not set").
 - **Notifications** for availability submissions.
 - **Available agents:** sort by hours available, by name or by most recent; search; open each agent's full profile; mark agents active or inactive.
 - **Timesheets:** weekly grid of agents by day. Click an agent to see their entries, then click an entry to view, edit or delete it.
