@@ -3,7 +3,9 @@
 An agency portal for Speak2Connect: freelancer profiles and availability, daily timesheets, and weekly payslips, with an admin view for HR.
 
 Live versions:
-- **GitHub Pages (saves to Firebase):** https://aenexyz.github.io/Speak2Connect-Portal/ (admin sign-in: https://aenexyz.github.io/Speak2Connect-Portal/#admin)
+- **Live portal (saves to Firebase):** https://portal.speak-2-connect.com (admin sign-in: https://portal.speak-2-connect.com/#admin)
+- The old address https://aenexyz.github.io/Speak2Connect-Portal/ redirects to the portal.
+- **Custom domain:** DNS is on Cloudflare, with a `CNAME` record `portal` → `aenexyz.github.io` set to **DNS only** (grey cloud). The `CNAME` file in this repository tells GitHub Pages to serve the site at that address.
 - **claude.ai (saves to claude.ai storage):** https://claude.ai/artifact/BPGbvoA8oDKDyHGJUeJC2E
 
 ## Features
@@ -86,7 +88,7 @@ Without Firebase settings, a copy hosted outside claude.ai loads but shows "Savi
 4. **Turn on sign-in:** open **Build > Authentication > Get started > Sign-in method**, then enable **Anonymous**.
 5. **Register the website:** open **Project settings** (gear icon) > **Your apps**, click the **</>** (Web) icon, and register an app (no hosting needed). Copy the `firebaseConfig` values it shows.
 6. **Add the settings to the portal:** open [`firebase-config.js`](firebase-config.js) in this repository and replace `null` with your settings, following the example in the file. Commit the change.
-7. **Allow your website's address:** in **Authentication > Settings > Authorized domains**, add the domain where you host the portal (e.g. `aenexyz.github.io`).
+7. **Allow your website's address:** in **Authentication > Settings > Authorized domains**, add the domain where you host the portal (`portal.speak-2-connect.com`, and `aenexyz.github.io` if you still use the old address).
 8. **Publish the site:** host the repository, for example with **GitHub Pages** (repository **Settings > Pages > Deploy from branch > main / root**). Open the site; the warning bar should be gone and data will save to Firebase.
 
 The Firebase settings in `firebase-config.js` are meant to be public; access is controlled by the Firestore rules.
