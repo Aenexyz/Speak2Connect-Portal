@@ -469,6 +469,8 @@ function clientHTML(){const c=S.people[sess.cid];const k=ckey(c.company);const e
  <div class="stats"><div class="stat"><span>Total hours</span><b>${hrs(tot)}</b></div>${Object.values(by).map(a=>`<div class="stat"><span>${esc(a.name)}</span><b>${hrs(a.h)}</b></div>`).join('')}</div>
  ${es.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Agent</th><th>Client</th><th>Time in</th><th>Time out</th><th class="n">Breaks</th><th class="n">Hours</th></tr></thead><tbody>${entryRows(es,false).replace(/ class="click" data-act="openEntry" data-id="[^"]*"/g,'')}</tbody></table></div>`:`<div class="empty">No hours logged for ${esc(c.company)} this week.</div>`}</section>`}
 
+const aeActHTML=id=>`${ui.confirm==='ae:'+id?`<div class="row"><span>Delete this entry?</span><button class="btn sm danger ghost" data-act="aeDel" data-id="${esc(id)}">Delete</button><button class="btn sm link" data-act="unconfirm">Keep</button></div>`:`<button class="btn ghost danger" data-act="confirm" data-k="ae:${esc(id)}">Delete entry</button>`}<button class="btn acc" data-act="aeSave" data-id="${esc(id)}">Save changes</button>`;
+const paintAeAct=()=>{const el=$('#aeAct');if(el&&ui.modal&&ui.modal.type==='entry')el.innerHTML=aeActHTML(ui.modal.id)};
 function openModal(m){ui.modal=m;$('#modal').innerHTML=`<div class="overlay" data-act="closeOverlay"><div class="modal" role="dialog" aria-modal="true"><div class="row sp"><h2>${esc(m.title)}</h2><button class="x" data-act="closeModal" aria-label="Close">×</button></div><div id="modalBody">${modalBody()}</div></div></div>`}
 function closeModal(){ui.modal=null;$('#modal').innerHTML=''}
 function modalBody(){const m=ui.modal;if(!m)return'';
@@ -485,12 +487,12 @@ function modalBody(){const m=ui.modal;if(!m)return'';
  if(m.type==='ctnew')return ctFormHTML();
  if(m.type==='discord')return discordHTML();
  if(m.type==='pw'){const me=S.people[sess.fid]||{};return`<form class="stackf">${me.password?'<label class="f">Current password<input id="pwOld" type="password" autocomplete="current-password"></label>':'<input id="pwOld" type="hidden" value="">'}<label class="f">New password<input id="pwNew" type="password" minlength="6" autocomplete="new-password"><small>At least 6 characters.</small></label><label class="f">Confirm new password<input id="pwNew2" type="password" autocomplete="new-password"></label><p class="small" id="pwErr" role="alert" style="color:#c42b1c;margin:0"></p><div class="row sp"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button type="button" class="btn acc" data-act="savePw">Change password</button></div></form>`}
- if(m.type==='entry'){const e=S.timesheets[m.id];if(!e)return'<p class="mute">This entry was removed.</p>';const c=ui.confirm==='ae:'+m.id;
+ if(m.type==='entry'){const e=S.timesheets[m.id];if(!e)return'<p class="mute">This entry was removed.</p>';
   return`<dl class="dl" style="margin-bottom:16px"><dt>Agent</dt><dd>${esc(e.pname)}</dd><dt>Submitted</dt><dd>${e.createdAt?new Date(e.createdAt).toLocaleString('en-US'):'—'}${e.updatedAt&&e.updatedAt!==e.createdAt?` · edited ${ago(e.updatedAt)}`:''}</dd></dl>
   <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><label class="f">Client name<input id="eClient" value="${esc(e.client)}"></label><label class="f">Date<input id="eDate" type="date" value="${e.date}"></label>
   <label class="f">Time in<input id="eIn" type="time" value="${e.timeIn}"></label><label class="f">Time out<input id="eOut" type="time" value="${e.timeOut}"></label><label class="f">Breaks (minutes)<input id="eBrk" type="number" min="0" value="${+e.breakMin||0}"></label>
   <div class="f"><span class="small mute">Total hours</span><div class="out">${hrs(e.hours)}</div></div></div>
-  <div class="row sp" style="margin-top:16px">${c?`<div class="row"><span>Delete this entry?</span><button class="btn sm danger ghost" data-act="aeDel" data-id="${m.id}">Delete</button><button class="btn sm link" data-act="unconfirm">Keep</button></div>`:`<button class="btn ghost danger" data-act="confirm" data-k="ae:${m.id}">Delete entry</button>`}<button class="btn acc" data-act="aeSave" data-id="${m.id}">Save changes</button></div>`}
+  <div class="row sp" id="aeAct" style="margin-top:16px">${aeActHTML(m.id)}</div>`}
  if(m.type==='edit'){const p=ui.edit;const t=psTot(p);
   return`<div style="display:grid;gap:16px"><div class="row"><label class="f" style="width:200px">Exchange rate ($1 to PHP)<input type="number" step="0.0001" data-pe="fx" value="${p.fx}"></label><button class="btn sm ghost" data-act="peFxNow" style="align-self:end">Use current rate (${php(+S.settings.fx||0)})</button></div>
   <div class="scroll edt"><table><thead><tr><th>Client</th><th>Rate type</th><th class="n">Rate</th><th class="n">Hours</th><th class="n">Amount (PHP)</th><th></th></tr></thead><tbody>
@@ -597,14 +599,14 @@ const ACT={
   if(ok)for(const r of t.rows){const k=ckey(r.client);if(!(S.clients||{})[k])await W(()=>col('clients').doc(k).set({name:r.client.trim()}))}
   ui.busy=false;if(ok){toast(t.editId?'Entry updated':`Timesheet submitted (${t.rows.length} ${t.rows.length>1?'entries':'entry'})`);ui.fweek=wkStart(t.date);ui.ts=null;sync();renderTsForm();renderData()}},
  tsEdit:d=>{const e=S.timesheets[d.id];const unit=e.breakMin&&e.breakMin%60===0?'hr':'min';ui.ts={date:e.date,editId:d.id,rows:[{client:e.client,timeIn:e.timeIn,timeOut:e.timeOut,brk:String(unit==='hr'?e.breakMin/60:(+e.breakMin||0)),unit}]};renderTsForm();$('#tsForm').scrollIntoView({behavior:'smooth'})},
- confirm:d=>{ui.confirm=d.k;renderData()},unconfirm:()=>{ui.confirm='';renderData()},
+ confirm:d=>{ui.confirm=d.k;renderData();paintAeAct()},unconfirm:()=>{ui.confirm='';renderData();paintAeAct()},
  tsDel:async d=>{ui.confirm='';if(await W(()=>col('timesheets').doc(d.id).delete(),'Entry removed')&&ui.ts&&ui.ts.editId===d.id){ui.ts=null;renderTsForm()}renderData()},
  wk:d=>{ui[d.k]=+d.d===0?wk0:addD(ui[d.k],+d.d);ui.confirm='';sync();renderData()},
  expand:d=>{ui.expanded[d.id]=!ui.expanded[d.id];renderData()},
  openEntry:d=>{ui.confirm='';openModal({type:'entry',id:d.id,title:'Timesheet submission'})},
  aeSave:async d=>{const e=S.timesheets[d.id];const x={...e,client:$('#eClient').value.trim(),date:$('#eDate').value,timeIn:$('#eIn').value,timeOut:$('#eOut').value,breakMin:+$('#eBrk').value||0,updatedAt:Date.now()};x.hours=tsHours(x);x.wk=wkStart(x.date);x.pw=x.pid+'|'+x.wk;
   if(!x.client||!x.date||x.hours<=0){toast('Check the client, date and times.');return}if(await W(()=>col('timesheets').doc(d.id).set(x),'Entry saved'))closeModal()},
- aeDel:async d=>{ui.confirm='';if(await W(()=>col('timesheets').doc(d.id).delete(),'Entry deleted'))closeModal()},
+ aeDel:async d=>{ui.confirm='';if(await W(()=>col('timesheets').doc(d.id).delete(),'Entry deleted'))closeModal();else paintAeAct()},
  openAgent:async d=>{openModal({type:'agent',id:d.id,title:'Freelancer profile',live:1});if(db&&PH[d.id]===undefined){try{const g=await col('photos').doc(d.id).get();PH[d.id]=g.exists&&g.data().photo||''}catch(e){PH[d.id]=''}if(ui.modal&&ui.modal.id===d.id)paint('modalBody',modalBody())}},
  discordOpen:async()=>{ui.hookDraft=await hooks(true);openModal({type:'discord',title:'Discord notifications'})},
  discordSave:async()=>{const t=String(($('#hook-timein')||{}).value||'').trim(),c=String(($('#hook-contracts')||{}).value||'').trim();const e=$('#hookErr');
