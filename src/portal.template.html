@@ -752,11 +752,12 @@ function mgrBarHTML(p){if(!p||!p.isManager)return'';const c=p.clock;
  ${c?`<button class="btn" data-act="clockOut" data-id="${esc(sess.fid)}">Clock out</button>`:`<button class="btn acc" data-act="clockIn">Clock-in as manager</button>`}</div>`}
 async function clockOut(pid,admin){const p=S.people[pid];const c=p&&p.clock;if(!c){toast('Not clocked in.');return}
  const mins=Math.round((Date.now()-c.inAt)/60000);
- if(mins<1){await W(()=>col('people').doc(pid).update({clock:null}),'Clocked out. Less than a minute, so nothing was logged.');return}
+ const byA=admin?` (clocked out by ${sess.admin&&sess.admin.name||'admin'})`:'';
+ if(mins<1){if(await W(()=>col('people').doc(pid).update({clock:null}),'Clocked out. Less than a minute, so nothing was logged.'))discord('timein',`⚪ **${p.name}** - clocked out at ${fmtT(c.inTime)} - total 0 min${byA}`);return}
  const [h0,m0]=c.inTime.split(':').map(Number);const outM=(h0*60+m0+mins)%1440;const timeOut=`${pad(Math.floor(outM/60))}:${pad(outM%60)}`;const w=wkStart(c.inDate);const now=Date.now();
  const entry={pid,pname:p.name||'',client:MGR_CLIENT,date:c.inDate,wk:w,pw:pid+'|'+w,timeIn:c.inTime,timeOut,breakMin:0,hours:r2(mins/60),source:'manager-clock',createdAt:now,updatedAt:now,...(admin?{clockedOutBy:sess.admin&&sess.admin.name||'admin'}:{})};
  if(!await W(()=>col('timesheets').add(entry)))return;
- await W(()=>col('people').doc(pid).update({clock:null}),`Clocked out: ${durTxt(mins*60000)} logged to ${admin?(p.name||'their')+"'s":'your'} timesheet`);
+ if(await W(()=>col('people').doc(pid).update({clock:null}),`Clocked out: ${durTxt(mins*60000)} logged to ${admin?(p.name||'their')+"'s":'your'} timesheet`))discord('timein',`🔴 **${p.name}** - clocked out at ${fmtT(timeOut)}${timeOut<c.inTime?` (${fmtD(addD(c.inDate,1))})`:''} - total ${durTxt(mins*60000)} (${hrs(r2(mins/60))})${byA}`);
  if(!admin&&!(S.clients||{})[ckey(MGR_CLIENT)])await W(()=>col('clients').doc(ckey(MGR_CLIENT)).set({name:MGR_CLIENT}))}
 function managersHTML(){const all=people('freelancer');const ms=all.filter(p=>p.isManager).sort((a,b)=>(a.name||'').localeCompare(b.name||''));const others=all.filter(p=>!p.isManager&&p.status!=='inactive').sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  const w=ui.aweek;const hrsOf=pid=>r2(entries().filter(e=>e.pid===pid&&inWeek(e,w)&&ckey(e.client)===ckey(MGR_CLIENT)).reduce((a,e)=>a+(+e.hours||0),0));
@@ -773,7 +774,7 @@ async function hooks(force){if(!db)return{};if(!force&&hookCache.v&&Date.now()-h
 async function discord(kind,content,urlOverride){try{const url=urlOverride||(await hooks())[kind];if(!url||!HOOK.test(url))return false;const fd=new FormData();fd.append('payload_json',JSON.stringify({content:String(content).slice(0,1900),allowed_mentions:{parse:[]}}));
  await fetch(url,{method:'POST',body:fd,mode:'no-cors'});return true}catch(e){console.warn('discord',e);return false}}
 function discordHTML(){const h=ui.hookDraft||{};const fld=(k,l,what)=>`<div class="f"><span>${l}</span><small>${what}</small><div class="row" style="flex-wrap:nowrap;gap:8px"><input id="hook-${k}" data-hook="${k}" type="url" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…" value="${esc(h[k]||'')}" style="flex:1"><button class="btn sm ghost" data-act="discordTest" data-k="${k}">Send test</button></div></div>`;
- return`<div class="stackf">${fld('timein','Time-in channel webhook','Posts when a manager clocks in.')}${fld('contracts','Contracts channel webhook','Posts when a contract is added (start date - client - agent - agent rate) or ended (end date - client - agent).')}
+ return`<div class="stackf">${fld('timein','Time-in channel webhook','Posts when a manager clocks in and when they clock out (with total hours).')}${fld('contracts','Contracts channel webhook','Posts when a contract is added (start date - client - agent - agent rate) or ended (end date - client - agent).')}
  <p class="small mute" style="margin:0">In Discord: Server Settings → Integrations → Webhooks → New Webhook → choose the channel → Copy Webhook URL. Make one webhook per channel. Leave a box blank to turn that posting off.</p>
  <p class="small" id="hookErr" role="alert" style="color:#c42b1c;margin:0"></p>
  <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn acc" data-act="discordSave">Save</button></div>
