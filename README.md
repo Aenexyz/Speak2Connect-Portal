@@ -15,7 +15,7 @@ Live versions:
 - HR and company admins sign in with a username and password through the admin link: the portal address with `#admin` at the end. Credentials are given to admins separately.
 - There are two admin types, both using the `#admin` link:
   - **Admin** (HR / company): Available agents and Timesheets.
-  - **Payroll admin**: everything the admin has, plus Payslips (exchange rate, hourly rates, generating, editing and releasing payslips).
+  - **Payroll admin**: everything the admin has, plus Payslips (exchange rate, hourly rates, generating, editing and releasing payslips) and Reports.
 - Freelancers can change their password from the Profile tab.
 - **Forgot your password?** on the sign-in page sends the admin a reset request. In that freelancer's profile the admin sees "Password reset requested", then clicks **Generate temporary password** (or types one) and shares it privately. The freelancer signs in with it and must choose a new password before continuing.
 - Admins can always see each freelancer's email and current password in their profile (Show / Copy).
@@ -34,16 +34,23 @@ Live versions:
 - **Payslips:** shows payslips once the admin releases them.
 - **Managers** see a **Manager time** bar on every tab with **Clock-in as manager**, a running timer while clocked in, and **Clock out**. Each session is added to their timesheet automatically under the client **Speak2Connect** (date and time in from when they clocked in). Payroll sets the manager's Speak2Connect rate in Rates per client.
 
-**Admin** (Payslips: payroll admin only)
+**Admin** (Payslips and Reports: payroll admin only)
 - **Discord** (header button, both admin types): two webhook links, each with a test button. **Time-in channel** gets a post when a manager clocks in, and when they clock out (manager name - clocked out at time - total hours). **Contracts channel** gets a post when a new contract is added (**start date - client - agent - agent rate**) and when a contract ends (**end date - client - agent**). Leave a link blank to turn that posting off. Posts are sent from the GitHub Pages site; the claude.ai preview can't reach Discord. Note: anyone who can open the portal could read the webhook link, so recreate it in Discord if it's ever misused.
 - **Managers** (both admin types): tag agents as managers (here or from an agent's profile), see who is clocked in and their manager hours for the selected week, clock out a manager who forgot, or remove the tag.
 - **Contracts** (both admin types): **Active** and **Ended** sub-tabs, grouped by agent, with search. Each contract shows client, type (**Hourly** or **Milestone**), agent rate (USD/hr or PHP/week), client billing (USD/hr bid for hourly, fixed USD/week for milestone), Upwork fee %, margin after the Upwork fee, and start/end dates. Margin is the client payment after the fee minus the agent's pay: per hour for hourly contracts, per week for milestone contracts (assuming a 40-hour week for hourly-paid agents; PHP rates use the current exchange rate).
   - **New contract** asks for agent, client name, contract type, agent rate, client bid rate (hourly) or milestone amount per week (milestone), Upwork fee % and start date. It blocks a second active contract for the same agent and client, and also sets the agent's payroll rate for that client (Payslips → Rates per client). Changing that rate later in Rates per client updates the active contract too.
+  - **Ended** contracts have a **Delete** button (with a confirmation) to clear out test or old records. Timesheets, rates and payslips are kept.
   - **End contract** asks for an end date and moves the contract to Ended. The agent can no longer log hours for that client.
   - The first time an admin opens the portal after contracts were added, active contracts are created automatically from existing rates and timesheets (client bid rate left as "Not set").
 - **Notifications** for availability submissions.
 - **Available agents:** sort by hours available, by name or by most recent; search; open each agent's full profile; mark agents active or inactive.
 - **Timesheets:** weekly grid of agents by day. Click an agent to see their entries, then click an entry to view, edit or delete it.
+- **Reports** (payroll admin only): pick **By week** or **By month** and a date range (8–52 weeks or 6–24 months).
+  - Totals for the range: revenue, income after Upwork fee, agent pay, profit, new contracts, ended contracts.
+  - Charts: revenue and income, profit (bars below zero are a loss), and new vs ended contracts. Hover a bar for exact amounts, or click **Show as table**.
+  - Revenue = client bid rate × hours logged (hourly contracts) or the weekly milestone amount (milestone contracts). Income = revenue minus the contract's Upwork fee. Profit = income minus agent pay, worked out from timesheet hours and each agent's rate (weekend rates included; PHP/week rates converted at the current exchange rate). All in USD.
+  - A note warns when hours are on contracts with no client billing rate, no Upwork fee or no agent rate, since those can't be counted.
+  - Timesheets are loaded only when Reports is opened, not kept live, to save database reads.
 - **Payslips:**
   - Enter the USD to PHP exchange rate.
   - A **Total net pay** card under the exchange rate shows the sum of all agents' net pay for the selected cutoff, with payslip count, hours, and released vs draft amounts.

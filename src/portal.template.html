@@ -64,6 +64,12 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 .badge{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--panel);white-space:nowrap}
 .badge.ok{background:var(--okBg);color:var(--ok)}.badge.warn{background:var(--warnBg);color:var(--warn)}.badge.acc{background:var(--accBg);color:var(--accInk)}
 .big{font:800 clamp(28px,4vw,40px) Montserrat;line-height:1}
+.viz{--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888)}
+.chart{width:100%;height:auto;display:block;overflow:visible}.chart text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}.chart .gl{stroke:var(--line);stroke-width:1}.chart .base{stroke:var(--mute);stroke-width:1}
+.chart .hit{fill:transparent;cursor:default}.chart .hit:hover{fill:var(--panel);fill-opacity:.6}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin:4px 0 8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#rpTip{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.45;padding:8px 10px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:260px}#rpTip b{display:block;margin-bottom:2px}#rpTip div{margin:0}#rpTip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+.rpgrid{display:grid;gap:18px}.rpgrid .card{margin:0}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .stat{background:var(--panel);border-radius:12px;padding:14px 16px}.stat span{display:block;font-size:13px;color:var(--mute)}.stat b{font:800 24px Montserrat}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
@@ -257,15 +263,15 @@ function render(){sync();const v=view();lastView=v;const app=$('#app');
  if(v==='loading'){app.innerHTML=`<div class="login"><p class="mute">Loading your workspace…</p></div>`;return}
  if(v==='login'||v==='adminLogin'){app.innerHTML=loginHTML(v);return}
  if(v==='onboard'){if(!Object.keys(ui.ob).length){const p=S.people[sess.fid];ui.ob=LS.get('snl.ob.'+sess.fid,null)||{name:p.name}}app.innerHTML=header(v)+`<main id="ob"></main>`;renderOnboard();return}
- const tabs=v==='freelancer'?[['profile','Profile'],['timesheet','Submit timesheet'],['payslips','Payslips']]:v==='admin'?[['agents','Available agents'],['timesheets','Timesheets'],['contracts','Contracts'],['managers','Managers'],...(isPayroll()?[['payslips','Payslips']]:[])]:[];
- if(v==='admin'&&ui.atab==='payslips'&&!isPayroll())ui.atab='agents';
+ const tabs=v==='freelancer'?[['profile','Profile'],['timesheet','Submit timesheet'],['payslips','Payslips']]:v==='admin'?[['agents','Available agents'],['timesheets','Timesheets'],['contracts','Contracts'],['managers','Managers'],...(isPayroll()?[['payslips','Payslips'],['reports','Reports']]:[])]:[];
+ if(v==='admin'&&(ui.atab==='payslips'||ui.atab==='reports')&&!isPayroll())ui.atab='agents';
  const cur=v==='admin'?ui.atab:ui.ftab;
  let body='';
  if(v==='freelancer'){body=cur==='profile'?`<div id="fProfile"></div><div id="availForm"></div>`:cur==='timesheet'?`<div id="tsForm"></div><div id="tsList"></div><datalist id="clientList"></datalist>`:`<div id="fPay"></div>`}
  if(v==='admin'){body=cur==='agents'?`<section class="card"><div class="row sp"><div><h2>Available agents</h2><p class="mute">Freelancers who have sent their work availability.</p></div></div>
   <div class="row"><input id="agQ" type="search" placeholder="Search by name, role or time zone" value="${esc(ui.q)}" style="flex:1 1 240px;width:auto">
   <select id="agSort" style="width:auto"><option value="hours"${ui.sort==='hours'?' selected':''}>Sort: most hours available</option><option value="name"${ui.sort==='name'?' selected':''}>Sort: name A–Z</option><option value="recent"${ui.sort==='recent'?' selected':''}>Sort: recently submitted</option></select>
-  <label class="chk"><input type="checkbox" id="agInact"${ui.inactive?' checked':''}> Show inactive</label></div><div id="agList"></div></section>`:cur==='timesheets'?`<div id="atList"></div>`:cur==='contracts'?`<div id="ctList"></div>`:cur==='managers'?`<div id="mgList"></div>`:`<div id="apList"></div>`}
+  <label class="chk"><input type="checkbox" id="agInact"${ui.inactive?' checked':''}> Show inactive</label></div><div id="agList"></div></section>`:cur==='timesheets'?`<div id="atList"></div>`:cur==='contracts'?`<div id="ctList"></div>`:cur==='managers'?`<div id="mgList"></div>`:cur==='reports'?`<div id="rpList" class="viz"></div><div id="rpTip" hidden></div>`:`<div id="apList"></div>`}
  if(v==='client')body=`<div id="cList"></div>`;
  app.innerHTML=header(v)+(tabs.length?`<nav class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="tab" data-k="${k}" aria-selected="${k===cur}">${l}</button>`).join('')}</nav>`:'')+`${v==='freelancer'?'<div id="mgrBar"></div>':''}<main>${body}</main><div id="notesPanel"></div>`;
  if(v==='freelancer'&&cur==='profile'&&ui.availOpen)renderAvail();
@@ -336,7 +342,7 @@ function paint(id,html){const el=document.getElementById(id);if(!el)return;const
 document.addEventListener('focusout',()=>setTimeout(()=>{if(document.querySelector('[data-stale="1"]'))renderData()},50));
 function renderData(){const v=view();if(v!==lastView){render();return}
  if(v==='admin'){const n=Object.values(S.notes).filter(x=>!x.read).length;const b=$('#bellN');if(b){b.textContent=n;b.hidden=!n}
-  if(ui.atab==='agents')paint('agList',agentsHTML());if(ui.atab==='timesheets')paint('atList',adminTsHTML());if(ui.atab==='payslips')paint('apList',adminPayHTML());if(ui.atab==='managers')paint('mgList',managersHTML());if(ui.atab==='contracts')paint('ctList',contractsHTML());
+  if(ui.atab==='agents')paint('agList',agentsHTML());if(ui.atab==='timesheets')paint('atList',adminTsHTML());if(ui.atab==='payslips')paint('apList',adminPayHTML());if(ui.atab==='managers')paint('mgList',managersHTML());if(ui.atab==='contracts')paint('ctList',contractsHTML());if(ui.atab==='reports'&&isPayroll()){paint('rpList',reportsHTML());loadReport()}
   paint('notesPanel',ui.bellOpen?notesHTML():'')}
  if(v==='freelancer'){paint('mgrBar',mgrBarHTML(S.people[sess.fid]));const sig=myClients().join('|')+'#'+Object.keys(S.contracts||{}).length;if(ui.ftab==='timesheet'&&sig!==ui.ctSig){ui.ctSig=sig;const f=$('#tsForm');if(f&&!f.contains(document.activeElement))renderTsForm()}const p=S.people[sess.fid];if(ui.ftab==='profile')paint('fProfile',fProfileHTML(p));
   if(ui.ftab==='timesheet'){paint('tsList',fTsListHTML());const dl=$('#clientList');if(dl)dl.innerHTML=clientNames().map(c=>`<option value="${esc(c)}">`).join('')}
@@ -549,7 +555,7 @@ const ACT={
  leaveAdmin:()=>{ui.loginMode='signin';ui.resetSent=false;ui.pending=null;ui.adminLogin=false;history.replaceState(null,'',location.pathname+location.search);render()},
  toggle:()=>{const v=view();if(v==='admin'){sess.mode=sess.fid?'freelancer':''}else if(!sess.admin){ui.adminLogin=true}else{sess.mode='admin'}ui.bellOpen=false;closeModal();saveSess();render()},
  signout:()=>{ui.loginMode='signin';ui.resetSent=false;ui.pending=null;const v=view();if(v==='admin'){delete sess.admin;ui.adminLogin=false}else if(v==='client')delete sess.cid;else delete sess.fid;sess.mode='';ui.ts=null;ui.availOpen=false;closeModal();saveSess();render()},
- tab:d=>{if(view()==='admin')ui.atab=d.k;else ui.ftab=d.k;ui.confirm='';render()},
+ tab:d=>{if(view()==='admin'){ui.atab=d.k;if(d.k==='reports'&&ui.rp){const cut=addD(wkStart(today()),-7);for(const w of Object.keys(ui.rp.cache))if(w>=cut)delete ui.rp.cache[w];ui.rp.err=''}}else ui.ftab=d.k;ui.confirm='';render()},
  obNext:()=>{ui.mselOpen='';document.querySelectorAll('[data-tag]').forEach(i=>{if(i.value.trim()){addTag(i.dataset.tag,i.value);i.value=''}});const err=obValidate();if(err){$('#obErr').textContent=err;return}ui.step++;if(ui.step>=STEPS.length){ui.ob.vocaroo=ui.ob.vocaroo.trim();ui.ob.summary=makeSummary(ui.ob);ui.ob.headline=makeHead(ui.ob)}renderOnboard();scrollTo(0,0)},
  pickPhoto:()=>{$('#photoIn')?.click()},
  rmPhoto:async()=>{if(await W(()=>col('people').doc(sess.fid).update({photo:'',thumb:'',photoUpdatedAt:Date.now()}),'Photo removed'))await W(()=>col('photos').doc(sess.fid).delete())},
@@ -616,9 +622,12 @@ const ACT={
  note:async d=>{const n=S.notes[d.id];ui.bellOpen=false;if(!n.read)await W(()=>col('notes').doc(d.id).update({read:true}));if(view()==='admin'&&ui.atab!=='agents'){ui.atab='agents';render()}else renderData();if(n.pid&&S.people[n.pid])ACT.openAgent({id:n.pid})},
  readAll:async()=>{for(const[id,n]of Object.entries(S.notes))if(!n.read)await W(()=>col('notes').doc(id).update({read:true}));renderData()},
  saveFx:async()=>{const fx=Math.round(+$('#fxIn').value*10000)/10000;if(!(fx>0)){toast('Enter a valid exchange rate.');return}await W(()=>db.doc('settings/app').set({...S.settings,fx,fxUpdated:Date.now()}),`Exchange rate saved: $1 = ${php(fx)}`)},
- ctSub:d=>{ui.ctSub=d.k;ui.ctEnd='';paint('ctList',contractsHTML())},
+ ctSub:d=>{ui.ctSub=d.k;ui.ctEnd='';ui.ctDel='';paint('ctList',contractsHTML())},
  ctNew:()=>{ui.ctForm={startDate:today()};openModal({type:'ctnew',title:'New contract'})},
- ctEnd:d=>{ui.ctEnd=d.id;paint('ctList',contractsHTML())},ctEndNo:()=>{ui.ctEnd='';paint('ctList',contractsHTML())},
+ rpMode:d=>{ui.rpMode=d.k;ui.rpN='';renderData()},rpRefresh:()=>{ui.rp=null;renderData()},rpTable:()=>{ui.rpTable=!ui.rpTable;renderData()},
+ ctDel:d=>{ui.ctDel=d.id;ui.ctEnd='';paint('ctList',contractsHTML())},ctDelNo:()=>{ui.ctDel='';paint('ctList',contractsHTML())},
+ ctDelYes:async d=>{const c=S.contracts[d.id];if(!c||c.status!=='ended')return;ui.ctDel='';if(await W(()=>col('contracts').doc(d.id).delete(),`Ended contract deleted: ${S.people[c.pid]?.name||c.pname||'Agent'} with ${c.client}`))paint('ctList',contractsHTML())},
+ ctEnd:d=>{ui.ctEnd=d.id;ui.ctDel='';paint('ctList',contractsHTML())},ctEndNo:()=>{ui.ctEnd='';paint('ctList',contractsHTML())},
  ctEndYes:async d=>{const c=S.contracts[d.id];if(!c)return;const ed=($('#ctEndDate')||{}).value||today();ui.ctEnd='';if(await W(()=>col('contracts').doc(d.id).update({status:'ended',endDate:ed,endedAt:Date.now(),endedBy:sess.admin&&sess.admin.name||''}),`Contract ended: ${c.client}`)){ui.ctSub='active';discord('contracts',`🔴 **Contract ended**\n${fmtDY(ed)} - ${c.client} - ${S.people[c.pid]?.name||c.pname||''}`)}renderData()},
  agSub:d=>{ui.agSub=d.k;paintAgents()},
  wkToggle:async d=>{const k=d.k;ui.wkOn=ui.wkOn||{};const cur=S.rates[k]||{};const on=+(cur.wkendRate)>0||!!ui.wkOn[k];
@@ -702,13 +711,80 @@ function ctMargin(c){const fee=c.upworkFee==null||c.upworkFee===''?null:+c.upwor
  if(c.contractType==='milestone'){if(!(+c.clientWeekly>=0))return null;return{v:r2((+c.clientWeekly)*(1-fee)-agentH*WEEK_H),per:'/week'}}
  if(!(+c.clientRate>=0)||c.clientRate==null||c.clientRate==='')return null;return{v:r2((+c.clientRate)*(1-fee)-agentH),per:'/h'}}
 const ctRate=c=>c.agentRate==null||c.agentRate===''?'<span class="mute">Not set</span>':c.agentUnit==='php_wk'?`${php(c.agentRate)}/week`:`${usd(c.agentRate)}/h`;
+
+// ---- Reports (payroll only): revenue, income after Upwork fee, profit, contracts
+function repPeriods(){const mode=ui.rpMode==='week'?'week':'month';const n=+ui.rpN||(mode==='week'?12:12);const cw=wkStart(today());let keys=[],from;
+ if(mode==='week'){for(let i=n-1;i>=0;i--)keys.push(addD(cw,-7*i));from=keys[0]}
+ else{const d=new Date();for(let i=n-1;i>=0;i--)keys.push(ds(new Date(d.getFullYear(),d.getMonth()-i,1)).slice(0,7));from=keys[0]+'-01'}
+ const weeks=[];for(let w=wkStart(from);w<=cw;w=addD(w,7))weeks.push(w);return{mode,n,keys,from,weeks,cw,bk:x=>mode==='week'?wkStart(x):x.slice(0,7)}}
+function loadReport(){if(!db)return;const P=repPeriods();const rp=ui.rp=ui.rp||{cache:{},busy:new Set(),err:''};if(rp.err)return;
+ const miss=P.weeks.filter(w=>!(w in rp.cache)&&!rp.busy.has(w));if(!miss.length)return;miss.forEach(w=>rp.busy.add(w));
+ Promise.all(miss.map(w=>col('timesheets').where('wk','==',w).get().then(q=>{const o={};q.docs.forEach(d=>{o[d.id]=d.data()});rp.cache[w]=o})))
+  .catch(e=>{console.error('report',e);rp.err='Could not load timesheets for this report. Click Refresh to try again.'})
+  .finally(()=>{miss.forEach(w=>rp.busy.delete(w));if(ui.rp===rp)renderData()})}
+const numSet=v=>v!=null&&v!==''&&isFinite(+v);
+function repData(P){const fx=+S.settings.fx||0;const cts=Object.values(S.contracts||{});const z=()=>Object.fromEntries(P.keys.map(k=>[k,0]));
+ const o={rev:z(),inc:z(),pay:z(),prof:z(),nw:z(),en:z(),hrs:z(),noBill:0,noFee:new Set(),noFx:false,noRate:0};
+ const ctFor=(pid,client,date)=>{const k=ckey(client);const xs=cts.filter(c=>c.pid===pid&&ckey(c.client)===k);return xs.find(c=>(!c.startDate||c.startDate<=date)&&(!c.endDate||date<=c.endDate))||xs.sort((a,b)=>(b.startDate||'').localeCompare(a.startDate||''))[0]};
+ const feeOf=c=>{if(numSet(c.upworkFee))return +c.upworkFee/100;o.noFee.add(c.pid+'|'+ckey(c.client));return 0};
+ const td=today();
+ for(const w of P.weeks)for(const e of Object.values((ui.rp&&ui.rp.cache[w])||{})){if(!e.date||e.date>td)continue;const b=P.bk(e.date);if(!(b in o.rev))continue;const h=+e.hours||0;if(!h)continue;o.hrs[b]+=h;
+  const c=ctFor(e.pid,e.client,e.date);const rr=S.rates[`${e.pid}__${ckey(e.client)}`];
+  if(c&&c.contractType!=='milestone'){if(numSet(c.clientRate)){const r=+c.clientRate*h;o.rev[b]+=r;o.inc[b]+=r*(1-feeOf(c))}else o.noBill+=h}
+  else if(!c&&ckey(e.client)!==ckey(MGR_CLIENT))o.noBill+=h;
+  const useC=c&&numSet(c.agentRate);const rate=useC?+c.agentRate:rr&&numSet(rr.rate)?+rr.rate:null;const unit=(useC?c.agentUnit:rr&&rr.unit)==='php_wk'?'php_wk':'usd_h';
+  if(rate==null){o.noRate+=h;continue}
+  const dw=pd(e.date).getDay();const we=(dw===0||dw===6)&&unit==='usd_h'&&rr&&+rr.wkendRate>0?+rr.wkendRate:null;
+  if(unit==='php_wk'){if(!fx){o.noFx=true;continue}o.pay[b]+=rate*h/WEEK_H/fx}else o.pay[b]+=(we??rate)*h}
+ for(const c of cts){if(c.contractType==='milestone'&&numSet(c.clientWeekly)&&c.startDate){const last=wkStart(c.endDate&&c.endDate<td?c.endDate:td);
+   for(let w=wkStart(c.startDate);w<=last;w=addD(w,7)){const b=P.bk(w);if(b in o.rev&&w>=wkStart(P.from)){const r=+c.clientWeekly;o.rev[b]+=r;o.inc[b]+=r*(1-feeOf(c))}}}
+  if(c.startDate){const b=P.bk(c.startDate);if(b in o.nw)o.nw[b]++}
+  if(c.status==='ended'&&c.endDate){const b=P.bk(c.endDate);if(b in o.en)o.en[b]++}}
+ for(const k of P.keys){for(const f of['rev','inc','pay'])o[f][k]=r2(o[f][k]);o.prof[k]=r2(o.inc[k]-o.pay[k])}
+ const sum=f=>r2(P.keys.reduce((a,k)=>a+o[f][k],0));o.tot={rev:sum('rev'),inc:sum('inc'),pay:sum('pay'),prof:sum('prof'),nw:sum('nw'),en:sum('en')};return o}
+const usd0=n=>(+n||0).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+const usdK=n=>{const a=Math.abs(n);return(n<0?'-':'')+(a>=1e6?'$'+r2(a/1e6)+'M':a>=1e3?'$'+(Math.round(a/100)/10)+'k':'$'+Math.round(a))};
+function niceMax(v){if(v<=0)return 0;const p=Math.pow(10,Math.floor(Math.log10(v)));const m=v/p;return(m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p}
+function barChart({labels,tips,series,fmt,int}){const W_=960,H=250,L=58,Rr=8,T=10,B=28,pw=W_-L-Rr,ph=H-T-B,n=labels.length,k=series.length;
+ const all=series.flatMap(s=>s.values);let hi=Math.max(0,...all),lo=Math.min(0,...all);
+ if(int)hi=Math.max(hi,4);const step=niceMax(Math.max(hi,-lo,1)/4)||1;hi=Math.ceil(hi/step)*step;lo=Math.floor(lo/step)*step;if(hi===lo)hi=step*4;
+ const y=v=>T+ph*(hi-v)/(hi-lo);const gw=pw/n;const bw=Math.max(3,Math.min(24,(gw*.72-(k-1)*2)/k));
+ let g='';for(let v=lo;v<=hi+1e-9;v+=step){const yy=y(v);g+=`<line class="${Math.abs(v)<1e-9?'base':'gl'}" x1="${L}" x2="${W_-Rr}" y1="${yy}" y2="${yy}"/><text x="${L-8}" y="${yy+4}" text-anchor="end">${int?Math.round(v):usdK(v)}</text>`}
+ const every=Math.ceil(n/(n>14?8:12));let bars='',xl='',hits='';
+ labels.forEach((lb,i)=>{const x0=L+gw*i,tw=k*bw+(k-1)*2,bx=x0+(gw-tw)/2;
+  series.forEach((s,j)=>{const v=s.values[i];if(!v)return;const x=bx+j*(bw+2),y0=y(0),y1=y(v),hgt=Math.abs(y1-y0);const r=Math.min(4,hgt,bw/2);
+   bars+=v>0?`<path fill="${s.color}" d="M${x},${y0}V${y1+r}Q${x},${y1} ${x+r},${y1}H${x+bw-r}Q${x+bw},${y1} ${x+bw},${y1+r}V${y0}Z"/>`
+    :`<path fill="${s.color}" d="M${x},${y0}V${y1-r}Q${x},${y1} ${x+r},${y1}H${x+bw-r}Q${x+bw},${y1} ${x+bw},${y1-r}V${y0}Z"/>`});
+  if(i%every===0||i===n-1&&n<=12)xl+=`<text x="${x0+gw/2}" y="${H-8}" text-anchor="middle">${esc(lb)}</text>`;
+  const tip=`<b>${esc(tips[i])}</b>`+series.map(s=>`<div><i style="background:${s.color}"></i>${esc(s.name)}: ${esc(fmt(s.values[i]))}</div>`).join('');
+  hits+=`<rect class="hit" x="${x0}" y="${T}" width="${gw}" height="${ph}" data-tip="${esc(tip)}"/>`});
+ return`${k>1?`<div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>`:''}<svg class="chart" viewBox="0 0 ${W_} ${H}" role="img" aria-label="${esc(series.map(s=>s.name).join(' and '))} by period">${g}${hits}${bars}${xl}</svg>`}
+function reportsHTML(){const P=repPeriods();const rp=ui.rp;const opts=P.mode==='week'?[[8,'Last 8 weeks'],[12,'Last 12 weeks'],[26,'Last 26 weeks'],[52,'Last 52 weeks']]:[[6,'Last 6 months'],[12,'Last 12 months'],[24,'Last 24 months']];
+ const head=`<section class="card"><div class="row sp"><div><h2>Reports</h2><p class="mute small">Revenue is what clients are billed (hourly rate × hours logged, or the weekly milestone). Income is revenue after the Upwork fee. Profit is income minus agent pay, worked out from timesheet hours and each agent's rate (PHP converted at the current exchange rate). All amounts in USD.</p></div><button class="btn ghost sm" data-act="rpRefresh">Refresh</button></div>
+ <div class="row"><div class="subtabs" role="tablist" aria-label="Group by" style="margin:0">${[['week','By week'],['month','By month']].map(([k,l])=>`<button role="tab" data-act="rpMode" data-k="${k}" aria-selected="${P.mode===k}">${l}</button>`).join('')}</div>
+ <select id="rpN" style="width:auto" aria-label="Date range">${opts.map(([v,l])=>`<option value="${v}"${P.n===v?' selected':''}>${l}</option>`).join('')}</select></div></section>`;
+ if(!db)return head+`<div class="empty">Storage is not available here.</div>`;
+ if(rp&&rp.err)return head+`<div class="empty">${esc(rp.err)}</div>`;
+ if(!rp||P.weeks.some(w=>!(w in rp.cache)))return head+`<div class="empty">Loading report…</div>`;
+ const o=repData(P);const lbl=(k,i)=>{if(P.mode==='week')return pd(k).toLocaleDateString('en-US',{month:'short',day:'numeric'});const[y,m]=k.split('-').map(Number);const mo=new Date(y,m-1,1).toLocaleDateString('en-US',{month:'short'});return i===0||m===1?`${mo} '${String(y).slice(2)}`:mo};const tip=k=>P.mode==='week'?'Week of '+fmtDY(k):fmtM(k);const labels=P.keys.map(lbl),tips=P.keys.map(tip);const V=f=>P.keys.map(k=>o[f][k]);
+ const notes=[o.noBill?`${hrs(o.noBill)} logged on contracts with no client billing rate set, so they add no revenue.`:'',o.noFee.size?`${o.noFee.size} contract${o.noFee.size===1?' has':'s have'} no Upwork fee set, so income counts the full amount.`:'',o.noRate?`${hrs(o.noRate)} logged with no agent rate set, so they add no agent pay.`:'',o.noFx?'Set the exchange rate under Payslips so PHP rates can be counted in agent pay.':''].filter(Boolean);
+ const range=`${P.mode==='week'?'last '+P.n+' weeks':'last '+P.n+' months'}`;
+ const tbl=ui.rpTable?`<div class="scroll"><table><thead><tr><th>${P.mode==='week'?'Week of':'Month'}</th><th class="n">Hours</th><th class="n">Revenue</th><th class="n">Income after fee</th><th class="n">Agent pay</th><th class="n">Profit</th><th class="n">New contracts</th><th class="n">Ended contracts</th></tr></thead><tbody>${P.keys.slice().reverse().map(k=>`<tr><td>${esc(tip(k).replace('Week of ',''))}</td><td class="n">${hrs(o.hrs[k])}</td><td class="n">${usd(o.rev[k])}</td><td class="n">${usd(o.inc[k])}</td><td class="n">${usd(o.pay[k])}</td><td class="n"${o.prof[k]<0?' style="color:#c42b1c"':''}>${usd(o.prof[k])}</td><td class="n">${o.nw[k]}</td><td class="n">${o.en[k]}</td></tr>`).join('')}</tbody></table></div>`:'';
+ return head+`<div class="rpgrid"><div class="stats"><div class="stat"><span>Revenue · ${range}</span><b>${usd0(o.tot.rev)}</b></div><div class="stat"><span>Income after Upwork fee</span><b>${usd0(o.tot.inc)}</b></div><div class="stat"><span>Agent pay</span><b>${usd0(o.tot.pay)}</b></div><div class="stat"><span>Profit</span><b${o.tot.prof<0?' style="color:#c42b1c"':''}>${usd0(o.tot.prof)}</b></div><div class="stat"><span>New contracts</span><b>${o.tot.nw}</b></div><div class="stat"><span>Ended contracts</span><b>${o.tot.en}</b></div></div>
+ ${notes.length?`<div class="notice small" role="status"><div>${notes.map(esc).join('<br>')}</div></div>`:''}
+ <section class="card"><h3>Revenue and income</h3><p class="mute small">What clients were billed, and what was left after the Upwork fee.</p>${barChart({labels,tips,fmt:usd,series:[{name:'Revenue',color:'var(--s1)',values:V('rev')},{name:'Income after fee',color:'var(--s2)',values:V('inc')}]})}</section>
+ <section class="card"><h3>Profit</h3><p class="mute small">Income after the Upwork fee minus agent pay. Bars below the line are a loss.</p>${barChart({labels,tips,fmt:usd,series:[{name:'Profit',color:'var(--s3)',values:V('prof')}]})}</section>
+ <section class="card"><h3>Contracts</h3><p class="mute small">New contracts by start date and ended contracts by end date.</p>${barChart({labels,tips,int:1,fmt:v=>String(v),series:[{name:'New contracts',color:'var(--s1)',values:V('nw')},{name:'Ended contracts',color:'var(--s2)',values:V('en')}]})}</section>
+ <div class="row sp"><span class="small mute">Hover a bar for exact amounts.</span><button class="btn ghost sm" data-act="rpTable">${ui.rpTable?'Hide table':'Show as table'}</button></div>${tbl}</div>`}
+document.addEventListener('mousemove',e=>{const tp=document.getElementById('rpTip');if(!tp)return;const h=e.target.closest&&e.target.closest('.chart .hit');if(!h){tp.hidden=true;return}
+ tp.innerHTML=h.dataset.tip;tp.hidden=false;const r=tp.getBoundingClientRect();let x=e.clientX+14,y=e.clientY+14;if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;if(y+r.height>innerHeight-8)y=e.clientY-r.height-14;tp.style.left=x+'px';tp.style.top=y+'px'});
 function contractsHTML(){const all=Object.entries(S.contracts||{}).map(([id,c])=>({id,...c}));const act=all.filter(c=>c.status!=='ended'),end=all.filter(c=>c.status==='ended');const sub=ui.ctSub||'active';const xs=(sub==='active'?act:end);
  const q=(ui.ctQ||'').trim().toLowerCase();const ys=xs.filter(c=>!q||[c.pname,S.people[c.pid]?.name,c.client].join(' ').toLowerCase().includes(q)).sort((a,b)=>(S.people[a.pid]?.name||a.pname||'').localeCompare(S.people[b.pid]?.name||b.pname||'')||a.client.localeCompare(b.client));
  const nm=c=>S.people[c.pid]?.name||c.pname||'';
  const head=(c,i)=>i===0||ys[i-1].pid!==c.pid?(()=>{const p=S.people[c.pid]||{name:c.pname};const n=ys.filter(x=>x.pid===c.pid).length;return`<tr class="grp"><td colspan="8"><span class="row" style="gap:10px">${avatarHTML({...p,name:nm(c)},'xs')}<b>${esc(nm(c))}</b><span class="small mute">${n} contract${n===1?'':'s'}</span></span></td></tr>`})():'';
  const margin=c=>{const m=ctMargin(c);return m==null?'<span class="mute">–</span>':`<span style="color:${m.v<0?'#c42b1c':'inherit'}">${usd(m.v)}${m.per}</span>`};
- const row=(c,i)=>head(c,i)+(ui.ctEnd===c.id?`<tr class="rmrow"><td colspan="8"><div class="row sp"><span>End <b>${esc(nm(c))}</b>'s contract with <b>${esc(c.client)}</b>? They will no longer be able to log hours for this client.</span><span class="row"><label class="row small" style="gap:6px">End date <input type="date" id="ctEndDate" value="${today()}" style="width:auto;min-height:38px"></label><button class="btn sm danger ghost" data-act="ctEndYes" data-id="${esc(c.id)}">End contract</button><button class="btn sm link" data-act="ctEndNo">Cancel</button></span></div></td></tr>`
-  :`<tr><td>${esc(c.client)}</td><td><span class="badge${c.contractType==='milestone'?' acc':''}">${c.contractType==='milestone'?'Milestone':'Hourly'}</span></td><td class="n">${ctRate(c)}</td><td class="n">${ctBill(c)}</td><td class="n">${c.upworkFee==null||c.upworkFee===''?'<span class="mute">Not set</span>':`${+c.upworkFee}%`}</td><td class="n">${margin(c)}</td><td class="nowrap">${c.startDate?fmtDY(c.startDate):'<span class="mute">–</span>'}${sub==='ended'?` → ${c.endDate?fmtDY(c.endDate):'–'}`:''}</td><td class="n">${sub==='active'?`<button class="btn sm ghost danger" data-act="ctEnd" data-id="${esc(c.id)}">End contract</button>`:`<span class="badge">Ended</span>`}</td></tr>`);
+ const row=(c,i)=>head(c,i)+(ui.ctDel===c.id&&sub==='ended'?`<tr class="rmrow"><td colspan="8"><div class="row sp"><span>Delete <b>${esc(nm(c))}</b>'s ended contract with <b>${esc(c.client)}</b> permanently? Timesheets, rates and payslips are kept.</span><span class="row"><button class="btn sm danger" data-act="ctDelYes" data-id="${esc(c.id)}">Delete contract</button><button class="btn sm link" data-act="ctDelNo">Cancel</button></span></div></td></tr>`:ui.ctEnd===c.id?`<tr class="rmrow"><td colspan="8"><div class="row sp"><span>End <b>${esc(nm(c))}</b>'s contract with <b>${esc(c.client)}</b>? They will no longer be able to log hours for this client.</span><span class="row"><label class="row small" style="gap:6px">End date <input type="date" id="ctEndDate" value="${today()}" style="width:auto;min-height:38px"></label><button class="btn sm danger ghost" data-act="ctEndYes" data-id="${esc(c.id)}">End contract</button><button class="btn sm link" data-act="ctEndNo">Cancel</button></span></div></td></tr>`
+  :`<tr><td>${esc(c.client)}</td><td><span class="badge${c.contractType==='milestone'?' acc':''}">${c.contractType==='milestone'?'Milestone':'Hourly'}</span></td><td class="n">${ctRate(c)}</td><td class="n">${ctBill(c)}</td><td class="n">${c.upworkFee==null||c.upworkFee===''?'<span class="mute">Not set</span>':`${+c.upworkFee}%`}</td><td class="n">${margin(c)}</td><td class="nowrap">${c.startDate?fmtDY(c.startDate):'<span class="mute">–</span>'}${sub==='ended'?` → ${c.endDate?fmtDY(c.endDate):'–'}`:''}</td><td class="n">${sub==='active'?`<button class="btn sm ghost danger" data-act="ctEnd" data-id="${esc(c.id)}">End contract</button>`:`<span class="row" style="justify-content:flex-end;gap:8px"><span class="badge">Ended</span><button class="btn sm ghost danger" data-act="ctDel" data-id="${esc(c.id)}" aria-label="Delete ended contract with ${esc(c.client)}">Delete</button></span>`}</td></tr>`);
  return`<section class="card"><div class="row sp"><div><h2>Contracts</h2><p class="mute small">Each contract links an agent to a client. Agents can only log hours for clients with an active contract. Margin is what the client pays after the Upwork fee, minus the agent's pay (milestone contracts assume a 40-hour week; PHP rates use the current exchange rate).</p></div><button class="btn acc" data-act="ctNew">+ New contract</button></div>
  <div class="row"><input id="ctQ" type="search" placeholder="Search by agent or client" value="${esc(ui.ctQ||'')}" style="flex:1 1 240px;width:auto"></div>
  <div class="subtabs" role="tablist" aria-label="Contract lists">${[['active','Active',act.length],['ended','Ended',end.length]].map(([k,l,n])=>`<button role="tab" data-act="ctSub" data-k="${k}" aria-selected="${sub===k}">${l} <span class="cnt">${n}</span></button>`).join('')}</div>
@@ -784,7 +860,7 @@ document.addEventListener('input',onField);
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.dataset.ob||t.dataset.av||t.dataset.ts||t.dataset.pe||t.dataset.ms!==undefined){onField(e);return}
  if(t.id==='photoIn'&&t.files&&t.files[0]){const f=t.files[0];t.value='';t.blur();uploadPhoto(f);return}
- if(t.id==='agSort'){ui.sort=t.value;paintAgents()}if(t.id==='agInact'){ui.inactive=t.checked;paintAgents()}
+ if(t.id==='agSort'){ui.sort=t.value;paintAgents()}if(t.id==='rpN'){ui.rpN=t.value;renderData()}if(t.id==='agInact'){ui.inactive=t.checked;paintAgents()}
  if(t.dataset.rate){const v=t.value===''?null:r2(t.value);const k=t.dataset.rate;const unit=S.rates[k]?.unit||'usd_h';if(v==null){await W(()=>col('rates').doc(k).delete(),'Rate cleared')}else if(v>=0){await W(()=>col('rates').doc(k).set({pid:t.dataset.pid,client:t.dataset.client,rate:v,unit,wkendRate:S.rates[k]?.wkendRate??null,updatedAt:Date.now()}).then(()=>syncContract(t.dataset.pid,t.dataset.client,{agentRate:v,agentUnit:unit})),`Rate saved: ${unit==='php_wk'?php(v)+'/week':usd(v)+'/h'} for ${t.dataset.client}`)}}
  if(t.name==='ctype'&&t.form&&t.form.id==='ctForm'){ui.ctForm={...ui.ctForm,...Object.fromEntries(new FormData(t.form))};const mb=$('#modalBody');if(mb){mb.innerHTML=modalBody();const r=mb.querySelector('input[name=ctype]:checked');if(r)r.focus()}return}
  if(t.dataset.wkrate){const k=t.dataset.wkrate;const v=t.value===''?null:r2(t.value);const cur=S.rates[k]||{};if(v!=null&&v<0)return;
