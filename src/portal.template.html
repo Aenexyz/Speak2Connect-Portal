@@ -401,7 +401,8 @@ function entryRows(es,mine){return es.sort((a,b)=>(a.date+a.timeIn).localeCompar
  ${mine?`<td class="n">${c?`<span class="small">Remove?</span><button class="btn sm link danger" data-act="tsDel" data-id="${e.id}">Yes</button><button class="btn sm link" data-act="unconfirm">No</button>`:`<button class="btn sm link" data-act="tsEdit" data-id="${e.id}">Edit</button><button class="btn sm link danger" data-act="confirm" data-k="ts:${e.id}">Remove</button>`}</td>`:''}</tr>`}).join('')}
 function byClient(es){const m={};es.forEach(e=>{const k=ckey(e.client);(m[k]=m[k]||{client:e.client,hours:0}).hours+=+e.hours||0});return Object.values(m).sort((a,b)=>b.hours-a.hours)}
 function fTsListHTML(){const es=entries().filter(e=>e.pid===sess.fid&&inWeek(e,ui.fweek));const tot=es.reduce((s,e)=>s+(+e.hours||0),0);
- return`<section class="card"><div class="row sp"><h2>My timesheets</h2>${wkNav('fweek')}</div>
+ const me=S.people[sess.fid]||{};const o=otOf(sess.fid,ui.fweek,es);const otN=(me.isManager||o.h>0)?`<div class="notice small" role="status"><div><b>${MGR_CLIENT}: ${hrs(o.h)} of ${hrs(OT_CAP)} this week.</b> ${!o.over?`Manager time is paid up to ${OT_CAP} hours a week. Going 1 hour or more over is overtime and needs payroll approval.`:!o.isOT?`You're ${hrs(o.over)} over. Less than 1 hour over is paid as ${hrs(OT_CAP)}.`:o.pending?`${hrs(r2(o.over-o.approved))} of overtime is waiting for payroll approval. Until then, ${hrs(o.paid)} is paid.`:o.declined?`Payroll declined ${hrs(r2(o.over-o.approved))} of overtime, so ${hrs(o.paid)} is paid.`:`Payroll approved ${hrs(o.over)} of overtime, so all ${hrs(o.h)} is paid.`}</div></div>`:'';
+ return`<section class="card"><div class="row sp"><h2>My timesheets</h2>${wkNav('fweek')}</div>${otN}
  <div class="stats"><div class="stat"><span>Total this week</span><b>${hrs(tot)}</b></div>${byClient(es).map(c=>`<div class="stat"><span>${esc(c.client)}</span><b>${hrs(c.hours)}</b></div>`).join('')}</div>
  ${es.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Client</th><th>Time in</th><th>Time out</th><th class="n">Breaks</th><th class="n">Hours</th><th class="n">Actions</th></tr></thead><tbody>${entryRows(es,true)}</tbody></table></div>`:`<div class="empty">No entries for this week yet.</div>`}</section>`}
 function slipHTML(p){const t=psTot(p);const me=S.people[p.pid]||{};
@@ -442,6 +443,7 @@ function adminTsHTML(){const w=ui.aweek;const es=entries().filter(e=>inWeek(e,w)
  ${open?`<tr class="sub"><td colspan="9"><table class="stack"><thead><tr><th>Date</th><th>Agent</th><th>Client</th><th>Time in</th><th>Time out</th><th class="n">Breaks</th><th class="n">Hours</th></tr></thead><tbody>${entryRows(xs,false)}</tbody></table></td></tr>`:''}`}).join('')}
  </tbody></table></div>`:`<div class="empty">No timesheets submitted for this week.</div>`}
  ${missing.length?`<p class="small mute">No hours logged this week: ${missing.map(p=>esc(p.name)).join(', ')}</p>`:''}</section>`}
+function otPayNote(w){const ps=people('freelancer').map(p=>[p,otOf(p.id,w)]).filter(([p,o])=>o.pending);return ps.length?`<div class="notice small" role="status"><div><b>Overtime waiting for approval:</b> ${ps.map(([p,o])=>`${esc(p.name)} (${hrs(r2(o.over-o.approved))})`).join(', ')}. Until it's approved on the Managers tab, ${MGR_CLIENT} hours are paid up to ${OT_CAP} h a week. Generate payslips again after approving.</div></div>`:''}
 function adminPayHTML(){const w=ui.pweek,end=addD(w,6);const fx=+S.settings.fx||0;
  const ps=Object.entries(S.payslips).map(([id,p])=>({id,...p})).filter(p=>p.weekStart===w).sort((a,b)=>(a.pname||'').localeCompare(b.pname||''));
  const es=entries();const wk=es.filter(e=>inWeek(e,w));
@@ -449,7 +451,7 @@ function adminPayHTML(){const w=ui.pweek,end=addD(w,6);const fx=+S.settings.fx||
  Object.entries(S.rates).forEach(([k,r])=>{if(!pairs.has(k))pairs.set(k,{pid:r.pid,client:r.client,hours:0})});
  const rows=[...pairs.entries()].sort((a,b)=>(S.people[a[1].pid]?.name||'').localeCompare(S.people[b[1].pid]?.name||'')||a[1].client.localeCompare(b[1].client));
  const miss=rows.filter(([k,r])=>r.hours>0&&!(+S.rates[k]?.rate)).length;
- return`<section class="card"><div class="row sp"><div><h2>Payslips</h2><p class="mute small">Weekly payroll cutoff, Monday to Sunday.</p></div>${wkNav('pweek')}</div>
+ return`<section class="card"><div class="row sp"><div><h2>Payslips</h2><p class="mute small">Weekly payroll cutoff, Monday to Sunday.</p></div>${wkNav('pweek')}</div>${otPayNote(w)}
  <div class="grid2"><div style="display:grid;gap:20px;align-content:start"><div class="card soft"><h3>Exchange rate</h3><div class="row"><span class="nowrap">$1 USD =</span><input id="fxIn" type="number" min="0" step="0.0001" inputmode="decimal" value="${fx||''}" placeholder="e.g. 58.50" style="width:140px"><span>PHP</span><button class="btn sm" data-act="saveFx">Save rate</button></div>
  <p class="small mute">${S.settings.fxUpdated?`Last updated ${ago(S.settings.fxUpdated)}. `:''}Applied when payslips are generated. Each payslip keeps its own rate, which you can edit.</p></div>
  ${(()=>{const ts=ps.map(psTot);const net=r2(ts.reduce((a,t)=>a+t.net,0)),hrsT=r2(ts.reduce((a,t)=>a+t.hours,0)),rel=r2(ps.reduce((a,p,i)=>a+(p.status==='released'?ts[i].net:0),0)),nRel=ps.filter(p=>p.status==='released').length;
@@ -603,7 +605,7 @@ const ACT={
   for(const r of t.rows){const wkk=wkStart(t.date);const doc={pid:sess.fid,pname:me.name,client:r.client.trim(),date:t.date,wk:wkk,pw:sess.fid+'|'+wkk,timeIn:r.timeIn,timeOut:r.timeOut,breakMin:rowMin(r),hours:rowHours(r),updatedAt:now};
    if(t.editId){const old=S.timesheets[t.editId]||{};ok=await W(()=>col('timesheets').doc(t.editId).set({...old,...doc}))}else{doc.createdAt=now;ok=await W(()=>col('timesheets').add(doc))}if(!ok)break}
   if(ok)for(const r of t.rows){const k=ckey(r.client);if(!(S.clients||{})[k])await W(()=>col('clients').doc(k).set({name:r.client.trim()}))}
-  ui.busy=false;if(ok){toast(t.editId?'Entry updated':`Timesheet submitted (${t.rows.length} ${t.rows.length>1?'entries':'entry'})`);ui.fweek=wkStart(t.date);ui.ts=null;sync();renderTsForm();renderData()}},
+  ui.busy=false;if(ok&&t.rows.some(r=>ckey(r.client)===ckey(MGR_CLIENT)))otCheck(sess.fid,wkStart(t.date));if(ok){toast(t.editId?'Entry updated':`Timesheet submitted (${t.rows.length} ${t.rows.length>1?'entries':'entry'})`);ui.fweek=wkStart(t.date);ui.ts=null;sync();renderTsForm();renderData()}},
  tsEdit:d=>{const e=S.timesheets[d.id];const unit=e.breakMin&&e.breakMin%60===0?'hr':'min';ui.ts={date:e.date,editId:d.id,rows:[{client:e.client,timeIn:e.timeIn,timeOut:e.timeOut,brk:String(unit==='hr'?e.breakMin/60:(+e.breakMin||0)),unit}]};renderTsForm();$('#tsForm').scrollIntoView({behavior:'smooth'})},
  confirm:d=>{ui.confirm=d.k;renderData();paintAeAct()},unconfirm:()=>{ui.confirm='';renderData();paintAeAct()},
  tsDel:async d=>{ui.confirm='';if(await W(()=>col('timesheets').doc(d.id).delete(),'Entry removed')&&ui.ts&&ui.ts.editId===d.id){ui.ts=null;renderTsForm()}renderData()},
@@ -627,10 +629,11 @@ const ACT={
  clockOutAdmin:async d=>{if(ui.busy)return;ui.busy=true;try{await clockOut(d.id,true)}finally{ui.busy=false}},
  toggleActive:async d=>{const p=S.people[d.id];await W(()=>col('people').doc(d.id).update({status:p.status==='inactive'?'active':'inactive'}),'Status updated');paint('modalBody',modalBody())},
  bell:()=>{ui.bellOpen=!ui.bellOpen;renderData()},
- note:async d=>{const n=S.notes[d.id];ui.bellOpen=false;if(!n.read)await W(()=>col('notes').doc(d.id).update({read:true}));if(view()==='admin'&&ui.atab!=='agents'){ui.atab='agents';render()}else renderData();if(n.pid&&S.people[n.pid])ACT.openAgent({id:n.pid})},
+ note:async d=>{const n=S.notes[d.id];ui.bellOpen=false;if(!n.read)await W(()=>col('notes').doc(d.id).update({read:true}));if(n.kind==='ot'&&view()==='admin'){ui.atab='managers';if(n.wk)ui.aweek=n.wk;render();return}if(view()==='admin'&&ui.atab!=='agents'){ui.atab='agents';render()}else renderData();if(n.pid&&S.people[n.pid])ACT.openAgent({id:n.pid})},
  readAll:async()=>{for(const[id,n]of Object.entries(S.notes))if(!n.read)await W(()=>col('notes').doc(id).update({read:true}));renderData()},
  saveFx:async()=>{const fx=Math.round(+$('#fxIn').value*10000)/10000;if(!(fx>0)){toast('Enter a valid exchange rate.');return}await W(()=>db.doc('settings/app').set({...S.settings,fx,fxUpdated:Date.now()}),`Exchange rate saved: $1 = ${php(fx)}`)},
  ctSub:d=>{ui.ctSub=d.k;ui.ctEnd='';ui.ctDel='';paint('ctList',contractsHTML())},
+ otOk:d=>otDecide(d.id,ui.aweek,true),otNo:d=>otDecide(d.id,ui.aweek,false),
  ctNew:()=>{ui.ctForm={startDate:today()};openModal({type:'ctnew',title:'New contract'})},
  ctEdit:d=>{const c=S.contracts[d.id];if(!c)return;ui.ctEnd='';ui.ctForm={editId:d.id,pid:c.pid,client:c.client,ctype:c.contractType==='milestone'?'milestone':'hourly',agentRate:c.agentRate,agentUnit:c.agentUnit,clientRate:c.clientRate,clientWeekly:c.clientWeekly,upworkFee:c.upworkFee,startDate:c.startDate||''};openModal({type:'ctnew',title:'Edit contract'})},
  rpMode:d=>{ui.rpMode=d.k;ui.rpN='';renderData()},rpRefresh:()=>{ui.rp=null;renderData()},rpTable:()=>{ui.rpTable=!ui.rpTable;renderData()},
@@ -649,7 +652,7 @@ const ACT={
   entries().filter(e=>inWeek(e,w)).forEach(e=>{const m=by[e.pid]=by[e.pid]||{};const k=ckey(e.client);const o=(m[k]=m[k]||{client:e.client,hours:0,we:0});o.hours+=+e.hours||0;const dw=pd(e.date).getDay();if(dw===0||dw===6)o.we+=+e.hours||0});
   const pids=Object.keys(by);if(!pids.length){toast('No timesheets in this cutoff yet.');return}ui.busy=true;renderData();let made=0,kept=0;
   for(const pid of pids){const id=`${pid}__${w}`;const ex=S.payslips[id];if(ex&&ex.status==='released'){kept++;continue}
-   const lines=[];Object.entries(by[pid]).forEach(([k,l])=>{const rr=S.rates[`${pid}__${k}`];const unit=rr&&rr.unit==='php_wk'?'php_wk':'usd_h';const rate=+(rr&&rr.rate)||0;const we=+(rr&&rr.wkendRate)||0;
+   const lines=[];Object.entries(by[pid]).forEach(([k,l])=>{if(k===ckey(MGR_CLIENT)){const o=otOf(pid,w);const cut=r2(l.hours-o.paid);if(cut>0){const fw=Math.min(l.we,cut);l.we=r2(l.we-fw);l.hours=o.paid}}const rr=S.rates[`${pid}__${k}`];const unit=rr&&rr.unit==='php_wk'?'php_wk':'usd_h';const rate=+(rr&&rr.rate)||0;const we=+(rr&&rr.wkendRate)||0;
     if(unit==='usd_h'&&we>0&&l.we>0){const wd=r2(l.hours-l.we);if(wd>0)lines.push({client:l.client,hours:wd,rate,unit,part:'weekday'});lines.push({client:l.client,hours:r2(l.we),rate:we,unit,part:'weekend'})}
     else lines.push({client:l.client,hours:r2(l.hours),rate,unit})});
    const ok=await W(()=>col('payslips').doc(id).set({pid,pname:S.people[pid]?.name||'',weekStart:w,weekEnd:end,fx,lines,adjustments:ex?clone({a:ex.adjustments||[]}).a:[],notes:ex?.notes||'',status:'draft',generatedAt:Date.now()}));if(ok)made++;else break}
@@ -736,7 +739,7 @@ function repData(P){const fx=+S.settings.fx||0;const cts=Object.values(S.contrac
  const o={rev:z(),inc:z(),pay:z(),prof:z(),nw:z(),en:z(),hrs:z(),noBill:0,noFee:new Set(),noFx:false,noRate:0};
  const ctFor=(pid,client,date)=>{const k=ckey(client);const xs=cts.filter(c=>c.pid===pid&&ckey(c.client)===k);return xs.find(c=>(!c.startDate||c.startDate<=date)&&(!c.endDate||date<=c.endDate))||xs.sort((a,b)=>(b.startDate||'').localeCompare(a.startDate||''))[0]};
  const feeOf=c=>{if(numSet(c.upworkFee))return +c.upworkFee/100;o.noFee.add(c.pid+'|'+ckey(c.client));return 0};
- const td=today();
+ const td=today();const s2c={};
  for(const w of P.weeks)for(const e of Object.values((ui.rp&&ui.rp.cache[w])||{})){if(!e.date||e.date>td)continue;const b=P.bk(e.date);if(!(b in o.rev))continue;const h=+e.hours||0;if(!h)continue;o.hrs[b]+=h;
   const c=ctFor(e.pid,e.client,e.date);const rr=S.rates[`${e.pid}__${ckey(e.client)}`];
   if(c&&c.contractType!=='milestone'){if(numSet(c.clientRate)){const r=+c.clientRate*h;o.rev[b]+=r;o.inc[b]+=r*(1-feeOf(c))}else o.noBill+=h}
@@ -744,7 +747,9 @@ function repData(P){const fx=+S.settings.fx||0;const cts=Object.values(S.contrac
   const useC=c&&numSet(c.agentRate);const rate=useC?+c.agentRate:rr&&numSet(rr.rate)?+rr.rate:null;const unit=(useC?c.agentUnit:rr&&rr.unit)==='php_wk'?'php_wk':'usd_h';
   if(rate==null){o.noRate+=h;continue}
   const dw=pd(e.date).getDay();const we=(dw===0||dw===6)&&unit==='usd_h'&&rr&&+rr.wkendRate>0?+rr.wkendRate:null;
-  if(unit==='php_wk'){if(!fx){o.noFx=true;continue}o.pay[b]+=rate*h/WEEK_H/fx}else o.pay[b]+=(we??rate)*h}
+  const amt=unit==='php_wk'?(fx?rate*h/WEEK_H/fx:null):(we??rate)*h;if(amt==null){o.noFx=true;continue}o.pay[b]+=amt;
+  if(ckey(e.client)===ckey(MGR_CLIENT)){const sk=e.pid+'|'+w;const x=s2c[sk]=s2c[sk]||{pid:e.pid,w,h:0,pay:0,b};x.h+=h;x.pay+=amt;x.b=b}}
+ for(const x of Object.values(s2c)){const ot=otOf(x.pid,x.w,Object.values(ui.rp.cache[x.w]||{}));const cut=x.h-ot.paid;if(cut>1e-9&&x.h>0)o.pay[x.b]-=x.pay*cut/x.h}
  for(const c of cts){if(c.contractType==='milestone'&&numSet(c.clientWeekly)&&c.startDate){const last=wkStart(c.endDate&&c.endDate<td?c.endDate:td);
    for(let w=wkStart(c.startDate);w<=last;w=addD(w,7)){const b=P.bk(w);if(b in o.rev&&w>=wkStart(P.from)){const r=+c.clientWeekly;o.rev[b]+=r;o.inc[b]+=r*(1-feeOf(c))}}}
   if(c.startDate){const b=P.bk(c.startDate);if(b in o.nw)o.nw[b]++}
@@ -769,7 +774,7 @@ function barChart({labels,tips,series,fmt,int}){const W_=960,H=250,L=58,Rr=8,T=1
   hits+=`<rect class="hit" x="${x0}" y="${T}" width="${gw}" height="${ph}" data-tip="${esc(tip)}"/>`});
  return`${k>1?`<div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>`:''}<svg class="chart" viewBox="0 0 ${W_} ${H}" role="img" aria-label="${esc(series.map(s=>s.name).join(' and '))} by period">${g}${hits}${bars}${xl}</svg>`}
 function reportsHTML(){const P=repPeriods();const rp=ui.rp;const opts=P.mode==='week'?[[8,'Last 8 weeks'],[12,'Last 12 weeks'],[26,'Last 26 weeks'],[52,'Last 52 weeks']]:[[6,'Last 6 months'],[12,'Last 12 months'],[24,'Last 24 months']];
- const head=`<section class="card"><div class="row sp"><div><h2>Reports</h2><p class="mute small">Revenue is what clients are billed (hourly rate × hours logged, or the weekly milestone). Income is revenue after the Upwork fee. Profit is income minus agent pay, worked out from timesheet hours and each agent's rate (PHP converted at the current exchange rate). All amounts in USD.</p></div><button class="btn ghost sm" data-act="rpRefresh">Refresh</button></div>
+ const head=`<section class="card"><div class="row sp"><div><h2>Reports</h2><p class="mute small">Revenue is what clients are billed (hourly rate × hours logged, or the weekly milestone). Income is revenue after the Upwork fee. Profit is income minus agent pay, worked out from timesheet hours and each agent's rate (PHP converted at the current exchange rate; manager overtime counts only once approved). All amounts in USD.</p></div><button class="btn ghost sm" data-act="rpRefresh">Refresh</button></div>
  <div class="row"><div class="subtabs" role="tablist" aria-label="Group by" style="margin:0">${[['week','By week'],['month','By month']].map(([k,l])=>`<button role="tab" data-act="rpMode" data-k="${k}" aria-selected="${P.mode===k}">${l}</button>`).join('')}</div>
  <select id="rpN" style="width:auto" aria-label="Date range">${opts.map(([v,l])=>`<option value="${v}"${P.n===v?' selected':''}>${l}</option>`).join('')}</select></div></section>`;
  if(!db)return head+`<div class="empty">Storage is not available here.</div>`;
@@ -853,13 +858,37 @@ async function clockOut(pid,admin){const p=S.people[pid];const c=p&&p.clock;if(!
  const entry={pid,pname:p.name||'',client:MGR_CLIENT,date:c.inDate,wk:w,pw:pid+'|'+w,timeIn:c.inTime,timeOut,breakMin:0,hours:r2(mins/60),source:'manager-clock',createdAt:now,updatedAt:now,...(admin?{clockedOutBy:sess.admin&&sess.admin.name||'admin'}:{})};
  if(!await W(()=>col('timesheets').add(entry)))return;
  if(await W(()=>col('people').doc(pid).update({clock:null}),`Clocked out: ${durTxt(mins*60000)} logged to ${admin?(p.name||'their')+"'s":'your'} timesheet`))discord('timein',`🔴 **${p.name}** - clocked out at ${fmtT(timeOut)}${timeOut<c.inTime?` (${fmtD(addD(c.inDate,1))})`:''} - total ${durTxt(mins*60000)} (${hrs(r2(mins/60))})${byA}`);
+ otCheck(pid,w);
  if(!admin&&!(S.clients||{})[ckey(MGR_CLIENT)])await W(()=>col('clients').doc(ckey(MGR_CLIENT)).set({name:MGR_CLIENT}))}
+// ---- Manager overtime: Speak2Connect hours are capped at 40 a week. Hours over 40 count as overtime only when 1 h or more,
+// and are paid only once payroll approves them. Under 1 h over is simply paid as 40 h.
+const OT_CAP=40,OT_MIN=1;
+function otOf(pid,w,es){const h=r2((es||entries()).filter(e=>e.pid===pid&&inWeek(e,w)&&ckey(e.client)===ckey(MGR_CLIENT)).reduce((a,e)=>a+(+e.hours||0),0));
+ const over=r2(Math.max(0,h-OT_CAP));const d=(S.overtime||{})[`${pid}__${w}`]||{};const isOT=over>=OT_MIN-1e-9;
+ const approved=isOT?r2(Math.min(over,+d.approvedOT||0)):0;const decided=+d.decidedOT||0;const pending=isOT&&over>decided+1e-9;
+ return{h,over,isOT,approved,pending,declined:isOT&&!pending&&approved<over-1e-9,paid:r2(Math.min(h,OT_CAP)+approved),d}}
+async function otCheck(pid,w){try{const q=await col('timesheets').where('pw','==',pid+'|'+w).get();const es=q.docs.map(x=>x.data());
+  const h=r2(es.filter(e=>ckey(e.client)===ckey(MGR_CLIENT)).reduce((a,e)=>a+(+e.hours||0),0));const over=r2(h-OT_CAP);if(over<OT_MIN-1e-9)return;
+  const ref=col('overtime').doc(`${pid}__${w}`);const g=await ref.get();const d=g.exists?g.data():{};if(over<=Math.max(+d.notifiedOT||0,+d.decidedOT||0)+1e-9)return;
+  await ref.set({...d,pid,wk:w,notifiedOT:over,updatedAt:Date.now()});
+  await col('notes').add({kind:'ot',pid,wk:w,text:`${S.people[pid]?.name||'A manager'} has ${hrs(over)} of overtime for the week of ${fmtDY(w)} waiting for payroll approval`,at:Date.now(),read:false})}catch(e){console.error('otCheck',e)}}
+async function otDecide(pid,w,ok){const o=otOf(pid,w);if(!o.isOT)return;const d=o.d;
+ const doc={...d,pid,wk:w,decidedOT:o.over,approvedOT:ok?o.over:Math.min(+d.approvedOT||0,o.over),status:ok?'approved':'declined',decidedBy:sess.admin&&sess.admin.name||'',decidedAt:Date.now()};
+ await W(()=>col('overtime').doc(`${pid}__${w}`).set(doc),ok?`Overtime approved: ${S.people[pid]?.name||'Manager'} gets paid for ${hrs(o.h)} this week`:`Overtime declined: ${S.people[pid]?.name||'Manager'} gets paid for ${hrs(OT_CAP)} this week`)}
+function otCell(p,w){const o=otOf(p.id,w);const pr=isPayroll();
+ if(!o.over)return'<span class="mute">–</span>';
+ if(!o.isOT)return`<span class="small mute">${hrs(o.over)} over · under 1 h, paid as ${hrs(OT_CAP)}</span>`;
+ const btns=(a,dc)=>pr?`<span class="row" style="gap:6px;flex-wrap:nowrap;justify-content:flex-end">${a?`<button class="btn sm acc" data-act="otOk" data-id="${esc(p.id)}">Approve</button>`:''}${dc?`<button class="btn sm ghost danger" data-act="otNo" data-id="${esc(p.id)}">Decline</button>`:''}</span>`:'';
+ if(o.pending)return`<div class="row" style="gap:8px;justify-content:flex-end"><span class="badge warn">${hrs(r2(o.over-o.approved))} waiting for approval</span>${pr?btns(1,1):'<span class="small mute">Payroll approves</span>'}</div>`;
+ if(o.declined)return`<div class="row" style="gap:8px;justify-content:flex-end"><span class="badge">${o.approved?`${hrs(o.approved)} approved, ${hrs(r2(o.over-o.approved))} declined`:`${hrs(o.over)} declined`}</span>${btns(1,0)}</div>`;
+ return`<div class="row" style="gap:8px;justify-content:flex-end"><span class="badge ok">${hrs(o.over)} approved</span>${btns(0,1)}</div>`}
 function managersHTML(){const all=people('freelancer');const ms=all.filter(p=>p.isManager).sort((a,b)=>(a.name||'').localeCompare(b.name||''));const others=all.filter(p=>!p.isManager&&p.status!=='inactive').sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  const w=ui.aweek;const hrsOf=pid=>r2(entries().filter(e=>e.pid===pid&&inWeek(e,w)&&ckey(e.client)===ckey(MGR_CLIENT)).reduce((a,e)=>a+(+e.hours||0),0));
- return`<section class="card"><div class="row sp"><div><h2>Managers</h2><p class="mute small">Managers clock in and out from their portal. Each session is added to their timesheet under ${MGR_CLIENT}.</p></div>${wkNav('aweek')}</div>
+ return`<section class="card"><div class="row sp"><div><h2>Managers</h2><p class="mute small">Managers clock in and out from their portal. Each session is added to their timesheet under ${MGR_CLIENT}. ${MGR_CLIENT} time is paid up to ${OT_CAP} hours a week. Going 1 hour or more over ${OT_CAP} is overtime and is paid only once payroll approves it; less than 1 hour over is paid as ${OT_CAP} hours.</p></div>${wkNav('aweek')}</div>
  <div class="row"><select id="mgPick" style="flex:1 1 240px;width:auto"><option value="">Choose an agent to tag as manager…</option>${others.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><button class="btn acc" data-act="mgrAdd">Tag as manager</button></div>
- ${ms.length?`<div class="scroll"><table class="stack"><thead><tr><th>Manager</th><th>Status</th><th class="n">Manager hours this week</th><th class="n">Actions</th></tr></thead><tbody>${ms.map(p=>{const c=p.clock;return`<tr><td><span class="row" style="gap:10px;flex-wrap:nowrap">${avatarHTML(p,'xs')}<button class="btn link" style="padding:0;font-weight:600;min-height:0" data-act="openAgent" data-id="${esc(p.id)}">${esc(p.name)}</button></span></td>
- <td>${c?`<span class="badge ok">● Clocked in</span> <span class="small mute">since ${fmtT(c.inTime)}, ${fmtD(c.inDate)} · ${durTxt(Date.now()-c.inAt)}</span>`:'<span class="badge">Off</span>'}</td><td class="n">${hrs(hrsOf(p.id))}</td>
+ ${(()=>{const pn=ms.filter(p=>otOf(p.id,w).pending);return pn.length?`<div class="notice small" role="status"><div><b>${pn.length} manager${pn.length===1?' has':'s have'} overtime waiting for approval this week:</b> ${pn.map(p=>esc(p.name)).join(', ')}.${isPayroll()?'':' Payroll approves overtime.'}</div></div>`:''})()}
+ ${ms.length?`<div class="scroll"><table class="stack"><thead><tr><th>Manager</th><th>Status</th><th class="n">Hours this week</th><th class="n">Overtime (over ${OT_CAP} h)</th><th class="n">Paid hours</th><th class="n">Actions</th></tr></thead><tbody>${ms.map(p=>{const c=p.clock;return`<tr><td><span class="row" style="gap:10px;flex-wrap:nowrap">${avatarHTML(p,'xs')}<button class="btn link" style="padding:0;font-weight:600;min-height:0" data-act="openAgent" data-id="${esc(p.id)}">${esc(p.name)}</button></span></td>
+ <td>${c?`<span class="badge ok">● Clocked in</span> <span class="small mute">since ${fmtT(c.inTime)}, ${fmtD(c.inDate)} · ${durTxt(Date.now()-c.inAt)}</span>`:'<span class="badge">Off</span>'}</td><td class="n">${hrs(hrsOf(p.id))}</td><td class="n">${otCell(p,w)}</td><td class="n">${(o=>o.pending?`${hrs(o.paid)}<div class="small mute">until approved</div>`:hrs(o.paid))(otOf(p.id,w))}</td>
  <td class="n nowrap">${c?`<button class="btn sm link" data-act="clockOutAdmin" data-id="${esc(p.id)}">Clock out now</button>`:''}<button class="btn sm link danger" data-act="mgrTag" data-id="${esc(p.id)}">Remove tag</button></td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">No managers yet. Choose an agent above to tag them as a manager.</div>`}</section>`}
 setInterval(()=>{const el=$('#clkEl');const p=S.people[sess.fid];if(el&&p&&p.clock)el.textContent=durTxt(Date.now()-p.clock.inAt);if(view()==='admin'&&ui.atab==='managers'&&people('freelancer').some(x=>x.clock))paint('mgList',managersHTML())},30000);
 const HOOK=/^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
@@ -899,13 +928,13 @@ async function firebaseDB(cfg){if(!window.firebase||!window.firebase.initializeA
 const R={},GOT=new Set(),SUBS={},PH={};
 function derive(){const mg=pre=>Object.assign({},...Object.keys(R).filter(k=>k.startsWith(pre)).map(k=>R[k]));
  const pp=R.people||mg('me:');S.people=Object.fromEntries(Object.entries(pp).map(([id,d])=>[id,{...d,_id:id}]));
- S.timesheets=mg('ts:');S.payslips=mg('ps:');S.contracts={...(R.contracts||{}),...mg('ct:')};S.rates=R.rates||{};S.notes=R.notes||{};S.clients=R.clients||{};
+ S.timesheets=mg('ts:');S.payslips=mg('ps:');S.contracts={...(R.contracts||{}),...mg('ct:')};S.rates=R.rates||{};S.overtime={...(R.overtime||{}),...mg('ot:')};S.notes=R.notes||{};S.clients=R.clients||{};
  S.settings={fx:0,...((R.settings||{}).app||{})};
  for(const k of Object.keys(R))if(k.startsWith('ph:')){const id=k.slice(3);const d=R[k][id];PH[id]=d&&d.photo||''}}
 function needs(){const n={};if(!db)return n;
- if(sess.mode==='admin'&&sess.admin){n.people=()=>col('people');if(isPayroll())n.rates=()=>col('rates');n.contracts=()=>col('contracts');n.notes=()=>col('notes').orderBy('at','desc').limit(40);n.settings=()=>db.doc('settings/app');
+ if(sess.mode==='admin'&&sess.admin){n.people=()=>col('people');if(isPayroll())n.rates=()=>col('rates');n.contracts=()=>col('contracts');n.overtime=()=>col('overtime');n.notes=()=>col('notes').orderBy('at','desc').limit(40);n.settings=()=>db.doc('settings/app');
   n['ts:'+ui.aweek]=()=>col('timesheets').where('wk','==',ui.aweek);if(isPayroll()){n['ts:'+ui.pweek]=()=>col('timesheets').where('wk','==',ui.pweek);n['ps:'+ui.pweek]=()=>col('payslips').where('weekStart','==',ui.pweek)}}
- else if(sess.mode==='freelancer'&&sess.fid){const f=sess.fid;n['me:'+f]=()=>col('people').doc(f);n['ph:'+f]=()=>col('photos').doc(f);n.clients=()=>col('clients');n['ct:'+f]=()=>col('contracts').where('pid','==',f);
+ else if(sess.mode==='freelancer'&&sess.fid){const f=sess.fid;n['me:'+f]=()=>col('people').doc(f);n['ph:'+f]=()=>col('photos').doc(f);n.clients=()=>col('clients');n['ct:'+f]=()=>col('contracts').where('pid','==',f);n['ot:'+f]=()=>col('overtime').where('pid','==',f);
   n['ts:'+f+'|'+ui.fweek]=()=>col('timesheets').where('pw','==',f+'|'+ui.fweek);n['ps:'+f]=()=>col('payslips').where('pid','==',f)}
  return n}
 let loadTimer=null;

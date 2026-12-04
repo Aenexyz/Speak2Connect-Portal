@@ -34,6 +34,12 @@ Live versions:
 - **Payslips:** shows payslips once the admin releases them.
 - **Managers** see a **Manager time** bar on every tab with **Clock-in as manager**, a running timer while clocked in, and **Clock out**. Each session is added to their timesheet automatically under the client **Speak2Connect** (date and time in from when they clocked in). Payroll sets the manager's Speak2Connect rate in Rates per client.
 - **Managers** also get **Speak2Connect** in the client list on **Submit timesheet**, so they can add manager time by hand (for example, if they forgot to clock in). No contract is needed for it.
+- **Manager overtime:** Speak2Connect time is paid up to **40 hours a week** (Monday–Sunday). Managers can still clock in or add time past 40.
+  - Less than 1 hour over 40 is not overtime; it is simply paid as 40 hours.
+  - 1 hour or more over 40 is overtime and needs **payroll approval** on the **Managers** tab (**Approve** / **Decline**). Payroll gets a notification when a manager goes into overtime.
+  - Until it's approved, payslips pay 40 hours. After approving, generate that week's payslips again. If more hours are added after a decision, the extra goes back to waiting for approval.
+  - Managers see their Speak2Connect hours against the 40-hour cap, and the approval status, on **Submit timesheet**.
+  - Decisions are stored in the `overtime` collection (one document per manager per week).
 
 **Admin** (Payslips and Reports: payroll admin only)
 - **Discord** (header button, both admin types): three webhook links, each with a test button. **Time-in channel** gets a post when a manager clocks in, and when they clock out (manager name - clocked out at time - total hours). **New contracts channel** gets a post when a contract is added (**start date - client - agent - agent rate**). **Ended contracts channel** gets a post when a contract ends (**end date - client - agent**). Leave a link blank to turn that posting off. Posts are sent from the GitHub Pages site; the claude.ai preview can't reach Discord. Note: anyone who can open the portal could read the webhook link, so recreate it in Discord if it's ever misused.
