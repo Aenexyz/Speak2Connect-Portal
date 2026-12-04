@@ -14,7 +14,7 @@ Live versions:
 - The first screen is the freelancer sign-in: email and password. New freelancers click "Create an account" (name, email, password). An account with no password yet (e.g. created before passwords existed) takes the first password entered as its own.
 - HR and company admins sign in with a username and password through the admin link: the portal address with `#admin` at the end. Credentials are given to admins separately.
 - There are two admin types, both using the `#admin` link:
-  - **Admin** (HR / company): Available agents and Timesheets.
+  - **Admin** (HR / company): Agents and Timesheets.
   - **Payroll admin**: everything the admin has, plus Payslips (exchange rate, hourly rates, generating, editing and releasing payslips) and Reports.
 - Freelancers can change their password from the Profile tab.
 - **Forgot your password?** on the sign-in page sends the admin a reset request. In that freelancer's profile the admin sees "Password reset requested", then clicks **Generate temporary password** (or types one) and shares it privately. The freelancer signs in with it and must choose a new password before continuing.
@@ -40,12 +40,13 @@ Live versions:
 - **Managers** (both admin types): tag agents as managers (here or from an agent's profile), see who is clocked in and their manager hours for the selected week, clock out a manager who forgot, or remove the tag.
 - **Contracts** (both admin types): **Active** and **Ended** sub-tabs, grouped by agent, with search. Each contract shows client, type (**Hourly** or **Milestone**), agent rate (USD/hr or PHP/week), client billing (USD/hr bid for hourly, fixed USD/week for milestone), Upwork fee %, margin after the Upwork fee, and start/end dates. Margin is the client payment after the fee minus the agent's pay: per hour for hourly contracts, per week for milestone contracts (assuming a 40-hour week for hourly-paid agents; PHP rates use the current exchange rate).
   - **New contract** asks for agent, client name, contract type, agent rate, client bid rate (hourly) or milestone amount per week (milestone), Upwork fee % and start date. It blocks a second active contract for the same agent and client, and also sets the agent's payroll rate for that client (Payslips → Rates per client). Changing that rate later in Rates per client updates the active contract too.
+  - **Sort by** agent name (A–Z, grouped by agent), client name (A–Z), date started (newest first) or agent rate (highest first; PHP/week rates are compared as an hourly USD rate at the current exchange rate).
   - **Active** contracts have an **Edit** button: change the client name, contract type, agent rate, client bid rate or milestone amount, Upwork fee or start date (the agent stays the same). Saving also updates the agent's payroll rate for that client; weekend rates are kept. Hours already logged keep the old client name if it changes.
   - **Ended** contracts have a **Delete** button (with a confirmation) to clear out test or old records. Timesheets, rates and payslips are kept.
   - **End contract** asks for an end date and moves the contract to Ended. The agent can no longer log hours for that client.
   - The first time an admin opens the portal after contracts were added, active contracts are created automatically from existing rates and timesheets (client bid rate left as "Not set").
 - **Notifications** for availability submissions.
-- **Available agents:** sort by hours available, by name or by most recent; search; open each agent's full profile; mark agents active or inactive.
+- **Agents:** three subtabs: **Available agents**, **Not available** and **All agents** (every freelancer with their availability status, active contract count and Manager/Inactive tags). Sort by hours available, by name or by most recent; search; open each agent's full profile; mark agents active or inactive.
 - **Timesheets:** weekly grid of agents by day. Click an agent to see their entries, then click an entry to view, edit or delete it.
 - **Reports** (payroll admin only): pick **By week** or **By month** and a date range (8–52 weeks or 6–24 months).
   - Totals for the range: revenue, income after Upwork fee, agent pay, profit, new contracts, ended contracts.
