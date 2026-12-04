@@ -71,10 +71,11 @@ Live versions:
 | `index.html` | The complete, self-contained portal (logo embedded) |
 | `src/portal.template.html` | The same page with the logo left as `{{EMBLEM}}` / `{{LOGO}}` placeholders, for easier editing |
 | `assets/emblem.png`, `assets/logo-banner.jpg` | Round emblem (header, payslips) and full banner logo (sign-in page) |
+| `assets/favicon-64.png`, `assets/apple-touch-icon.png` | Browser tab icon and phone home-screen icon |
 | `firebase-config.js` | Firebase settings for hosting outside claude.ai (`null` = use claude.ai storage) |
 | `firestore.rules` | Security rules to paste into your Firebase project |
 
-To rebuild `index.html` from the template, replace `{{EMBLEM}}`, `{{LOGO}}` and `{{UPWORK}}` with the base64 of `assets/emblem.png`, `assets/logo-banner.jpg` and `assets/upwork.png`.
+To rebuild `index.html` from the template, replace `{{EMBLEM}}`, `{{LOGO}}`, `{{UPWORK}}`, `{{FAVICON}}` and `{{APPLEICON}}` with the base64 of `assets/emblem.png`, `assets/logo-banner.jpg`, `assets/upwork.png`, `assets/favicon-64.png` and `assets/apple-touch-icon.png`.
 
 ## Data storage
 
