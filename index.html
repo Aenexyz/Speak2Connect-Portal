@@ -72,6 +72,12 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin:4px 0 8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 #rpTip{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.45;padding:8px 10px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:260px}#rpTip b{display:block;margin-bottom:2px}#rpTip div{margin:0}#rpTip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
 .rpgrid{display:grid;gap:18px}.rpgrid .card{margin:0}
+#tour .tspot{position:fixed;z-index:80;border-radius:14px;box-shadow:0 0 0 9999px rgba(6,12,30,.62);outline:3px solid #2dd4bf;outline-offset:2px;pointer-events:none;transition:all .25s ease}
+#tour .tblock{position:fixed;inset:0;z-index:79}
+#tour .tcard{position:fixed;z-index:81;width:min(360px,calc(100vw - 24px));background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;box-shadow:0 18px 50px rgba(0,0,0,.35);transition:top .25s ease,left .25s ease}
+#tour .tcard h3{margin:2px 0 6px;font-size:18px}#tour .tcard p{margin:0 0 8px;font-size:14.5px;line-height:1.55}#tour .tcard ul{margin:0 0 8px;padding-left:18px;font-size:14px;line-height:1.55}
+#tour .tdots{display:flex;gap:5px;margin:10px 0 12px}#tour .tdots i{width:7px;height:7px;border-radius:50%;background:var(--line)}#tour .tdots i.on{background:#14b8a6;width:18px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){#tour .tspot,#tour .tcard{transition:none}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .stat{background:var(--panel);border-radius:12px;padding:14px 16px}.stat span{display:block;font-size:13px;color:var(--mute)}.stat b{font:800 24px Montserrat}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
@@ -279,13 +285,46 @@ function render(){sync();const v=view();lastView=v;const app=$('#app');
  if(v==='freelancer'&&cur==='profile'&&ui.availOpen)renderAvail();
  if(v==='freelancer'&&cur==='timesheet')renderTsForm();
  renderData()}
+// ---- "How it works" guided tour (freelancer). Steps switch tabs and spotlight the part of the page they describe.
+function tourSteps(){const me=S.people[sess.fid]||{};const sec=sel=>()=>{const e=$(sel);return e&&(e.closest('section')||e)};
+ return[
+ {title:'Welcome to the Speak2Connect Portal',body:`<p>This quick tour shows you around. It takes about a minute.</p><p>Use <b>Next</b> and <b>Back</b>, or your arrow keys. You can open it again any time from <b>How it works</b> at the top.</p>`},
+ {tab:'profile',el:()=>$('#fProfile .hero'),title:'Your profile',body:`<p>This is how the team sees you. Your onboarding answers are turned into your portfolio.</p><ul><li><b>Upload photo</b>: a clear, professional headshot.</li><li><b>Edit portfolio</b>: update your experience, skills, tools, Upwork link and voice intro.</li><li><b>Change password</b>: set a new password any time.</li></ul>`},
+ {tab:'profile',el:()=>{const e=$('#fProfile .grid2');return e},title:'Portfolio summary and details',body:`<p>Your summary, skills, tools, voice recording (Vocaroo) and Upwork profile link. Admins use this when matching you with clients, so keep it up to date.</p>`},
+ {tab:'profile',el:sec('#fProfile [data-act=openAvail]'),title:'Availability to work',body:`<p>Tell the team when you can take shifts.</p><ul><li><b>Add / Update availability</b>: your time zone, the days and hours you can work, and your maximum hours per week.</li><li><b>Not available at the moment</b>: pause, with an optional date you expect to be back.</li></ul><p>Admins are notified each time you send it.</p>`},
+ ...(me.isManager?[{tab:'profile',el:()=>{const e=$('#mgrBar');return e&&e.firstElementChild?e:null},title:'Manager time',body:`<p>As a manager, use <b>Clock-in as manager</b> when you start and <b>Clock out</b> when you finish. Each session is added to your timesheet under <b>Speak2Connect</b>.</p><p>Manager time is paid up to 40 hours a week. Going 1 hour or more over is overtime and needs payroll approval.</p>`}]:[]),
+ {tab:'timesheet',el:()=>$('#tsForm'),title:'Submit timesheet',body:`<ul><li>Pick the <b>client</b> (from your active contracts) and the <b>date</b>.</li><li>Enter <b>time in</b>, <b>time out</b> and any <b>breaks</b>. The total is worked out for you.</li><li>Worked for more than one client that day? Click <b>+ Add client hours</b>. Times can overlap between clients.</li></ul><p>Then click <b>Submit timesheet</b>.</p>`},
+ {tab:'timesheet',el:()=>$('#tsList'),title:'My timesheets',body:`<p>Your entries for the week, with the weekly total. Use the arrows to move between weeks.</p><p>Made a mistake? Use <b>Edit</b> or <b>Remove</b> on that entry.</p>`},
+ {tab:'payslips',el:()=>$('#fPay'),title:'Payslips',body:`<p>Your weekly payslips appear here once payroll releases them (pay weeks run Monday to Sunday).</p><p>Click <b>View</b> on a payslip to see your hours per client, rates, any adjustments and your net pay in PHP.</p>`},
+ {el:()=>$('[data-act=tourStart]'),title:"You're all set",body:`<p>That's the portal. Come back to <b>How it works</b> whenever you need a refresher.</p><p>Forgot your password later? Use <b>Forgot your password?</b> on the sign-in page and an admin will help.</p>`,last:1}]}
+function tourShow(){const st=tourSteps();if(ui.tour==null)return;ui.tour=Math.max(0,Math.min(ui.tour,st.length-1));const x=st[ui.tour];
+ if(x.tab&&ui.ftab!==x.tab){ui.ftab=x.tab;ui.availOpen=false;render()}
+ let host=$('#tour');if(!host){host=document.createElement('div');host.id='tour';document.body.appendChild(host)}
+ host.innerHTML=`<div class="tblock"></div><div class="tspot" hidden></div><div class="tcard" role="dialog" aria-modal="true" aria-labelledby="tourT" tabindex="-1"><p class="small mute" style="margin:0">Step ${ui.tour+1} of ${st.length}</p><h3 id="tourT">${x.title}</h3>${x.body}<div class="tdots" aria-hidden="true">${st.map((_,i)=>`<i class="${i===ui.tour?'on':''}"></i>`).join('')}</div><div class="row sp" style="flex-wrap:nowrap"><button class="btn link" data-act="tourEnd">${x.last?'Close':'Skip tour'}</button><span class="row" style="flex-wrap:nowrap">${ui.tour?'<button class="btn ghost" data-act="tourBack">Back</button>':''}<button class="btn acc" data-act="tourNext">${x.last?'Done':ui.tour?'Next':"Let's go"}</button></span></div></div>`;
+ const el=x.el&&x.el();if(el){const r=el.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-20)el.scrollIntoView({block:r.height>innerHeight*.6?'start':'center',behavior:'instant'})}
+ tourPlace();setTimeout(tourPlace,60);requestAnimationFrame(()=>$('#tour .tcard')?.focus())}
+function tourPlace(){if(ui.tour==null)return;const st=tourSteps();const x=st[ui.tour];if(!x)return;const sp=$('#tour .tspot'),cd=$('#tour .tcard');if(!sp||!cd)return;
+ const el=x.el&&x.el();const W=innerWidth,H=innerHeight,cw=cd.offsetWidth,ch=cd.offsetHeight,pad=8,g=14;
+ const bk=$('#tour .tblock');if(bk)bk.style.background=el?'transparent':'rgba(6,12,30,.62)';
+ if(!el){sp.hidden=true;cd.style.left=Math.round((W-cw)/2)+'px';cd.style.top=Math.round(Math.max(12,(H-ch)/2))+'px';return}
+ const r=el.getBoundingClientRect();const t=Math.max(6,r.top-pad),l=Math.max(6,r.left-pad),b=Math.min(H-6,r.bottom+pad),rt=Math.min(W-6,r.right+pad);
+ sp.hidden=false;Object.assign(sp.style,{top:t+'px',left:l+'px',width:Math.max(0,rt-l)+'px',height:Math.max(0,b-t)+'px'});
+ let top,left=Math.min(Math.max(12,r.left),W-cw-12);
+ if(b+g+ch<=H-12)top=b+g;else if(t-g-ch>=12)top=t-g-ch;
+ else if(rt+g+cw<=W-12){left=rt+g;top=Math.min(Math.max(12,r.top),H-ch-12)}else if(l-g-cw>=12){left=l-g-cw;top=Math.min(Math.max(12,r.top),H-ch-12)}
+ else top=H-ch-12;
+ cd.style.top=Math.round(top)+'px';cd.style.left=Math.round(left)+'px'}
+function tourEnd(){ui.tour=null;const h=$('#tour');if(h)h.remove();$('[data-act=tourStart]')?.focus()}
+addEventListener('resize',()=>tourPlace());addEventListener('scroll',()=>tourPlace(),true);
+document.addEventListener('keydown',e=>{if(ui.tour==null)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tourEnd()}else if(e.key==='ArrowRight'){e.preventDefault();ACT.tourNext()}else if(e.key==='ArrowLeft'){e.preventDefault();ACT.tourBack()}
+ else if(e.key==='Tab'){const f=[...document.querySelectorAll('#tour .tcard button')];if(!f.length)return;const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}}},true);
 function header(v){const p=v==='admin'?{name:sess.admin.name}:S.people[v==='client'?sess.cid:sess.fid]||{};
  const label=v==='admin'?(isPayroll()?'Payroll admin':'Admin'):v==='client'?'Client':'Freelancer';
  const unread=Object.values(S.notes).filter(n=>!n.read).length;
  return `<header class="top"><div class="brand"><img src="${EMB}" alt=""><div><b>Speak2Connect</b><span>PORTAL</span></div></div>
  <div class="who"><span class="pill">${label} · ${esc(p.name||'')}</span>
  ${v==='admin'?`<button class="btn sm bell" data-act="bell" aria-label="Notifications">Notifications<i id="bellN"${unread?'':' hidden'}>${unread}</i></button><button class="btn sm" data-act="discordOpen">Discord</button>`:''}
- <button class="btn sm" data-act="signout">Sign out</button></div></header>`}
+ ${v==='freelancer'?`<button class="btn sm" data-act="tourStart" aria-haspopup="dialog">How it works</button>`:''}<button class="btn sm" data-act="signout">Sign out</button></div></header>`}
 const ICON={client:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
  freelancer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/></svg>'};
 function loginHTML(v){
@@ -583,7 +622,8 @@ const ACT={
   if(await W(()=>col('people').doc(sess.fid).update({password:b,mustChange:false,resetRequestedAt:'',passwordSetAt:Date.now()}),'Password changed'))closeModal()},
  leaveAdmin:()=>{ui.loginMode='signin';ui.resetSent=false;ui.pending=null;ui.adminLogin=false;history.replaceState(null,'',location.pathname+location.search);render()},
  toggle:()=>{const v=view();if(v==='admin'){sess.mode=sess.fid?'freelancer':''}else if(!sess.admin){ui.adminLogin=true}else{sess.mode='admin'}ui.bellOpen=false;closeModal();saveSess();render()},
- signout:()=>{ui.loginMode='signin';ui.resetSent=false;ui.pending=null;const v=view();if(v==='admin'){delete sess.admin;ui.adminLogin=false}else if(v==='client')delete sess.cid;else delete sess.fid;sess.mode='';ui.ts=null;ui.availOpen=false;closeModal();saveSess();render()},
+ tourStart:()=>{ui.bellOpen=false;ui.tour=0;tourShow()},tourNext:()=>{if(ui.tour==null)return;if(ui.tour>=tourSteps().length-1)return tourEnd();ui.tour++;tourShow()},tourBack:()=>{if(ui.tour>0){ui.tour--;tourShow()}},tourEnd:()=>tourEnd(),
+ signout:()=>{if(ui.tour!=null)tourEnd();ui.loginMode='signin';ui.resetSent=false;ui.pending=null;const v=view();if(v==='admin'){delete sess.admin;ui.adminLogin=false}else if(v==='client')delete sess.cid;else delete sess.fid;sess.mode='';ui.ts=null;ui.availOpen=false;closeModal();saveSess();render()},
  tab:d=>{if(view()==='admin'){ui.atab=d.k;if(d.k==='reports'&&ui.rp){const cut=addD(wkStart(today()),-7);for(const w of Object.keys(ui.rp.cache))if(w>=cut)delete ui.rp.cache[w];ui.rp.err=''}}else ui.ftab=d.k;ui.confirm='';render()},
  obNext:()=>{ui.mselOpen='';document.querySelectorAll('[data-tag]').forEach(i=>{if(i.value.trim()){addTag(i.dataset.tag,i.value);i.value=''}});const err=obValidate();if(err){$('#obErr').textContent=err;return}ui.step++;if(ui.step>=STEPS.length){ui.ob.vocaroo=ui.ob.vocaroo.trim();ui.ob.summary=makeSummary(ui.ob);ui.ob.headline=makeHead(ui.ob)}renderOnboard();scrollTo(0,0)},
  pickPhoto:()=>{$('#photoIn')?.click()},
