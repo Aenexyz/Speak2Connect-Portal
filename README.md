@@ -57,6 +57,8 @@ Live versions:
 - **Add agent** (Agents tab): enter full name, email and a temporary password (or click **Generate**). The account is created right away; copy the sign-in details and send them privately. When the agent first signs in with the temporary password, they must choose their own password, then complete their profile questions.
 - **Agents:** three subtabs: **Available agents**, **Not available** and **All agents** (every freelancer with their availability status, active contract count and Manager/Inactive tags). Sort by hours available, by name or by most recent; search; open each agent's full profile; mark agents active or inactive.
 - **Timesheets:** weekly grid of agents by day. Click an agent to see their entries, then click an entry to view, edit or delete it.
+- **VP tag** (payroll admin only): **Tag as VP** / **Remove VP tag** from an agent's profile or an open payslip. Tagged agents get a round blue **VP** badge next to their name in Timesheets, the Payslips list and the payslip itself. Only payroll sees it; the regular admin and the agent don't. Stored as `payTags` on the agent.
+- **Payslips sort:** agent name (A–Z), tag (VP first, then A–Z) or net pay (highest first).
 - **Reports** (payroll admin only): pick **By week** or **By month** and a date range (8–52 weeks or 6–24 months).
   - Totals for the range: revenue, income after Upwork fee, agent pay, profit, new contracts, ended contracts.
   - Charts: revenue and income, profit (bars below zero are a loss), and new vs ended contracts. Hover a bar for exact amounts, or click **Show as table**.
