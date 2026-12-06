@@ -270,7 +270,7 @@ function render(){sync();const v=view();lastView=v;const app=$('#app');
  const cur=v==='admin'?ui.atab:ui.ftab;
  let body='';
  if(v==='freelancer'){body=cur==='profile'?`<div id="fProfile"></div><div id="availForm"></div>`:cur==='timesheet'?`<div id="tsForm"></div><div id="tsList"></div><datalist id="clientList"></datalist>`:`<div id="fPay"></div>`}
- if(v==='admin'){body=cur==='agents'?`<section class="card"><div class="row sp"><div><h2>Agents</h2><p class="mute">Freelancers, their work availability and status.</p></div></div>
+ if(v==='admin'){body=cur==='agents'?`<section class="card"><div class="row sp"><div><h2>Agents</h2><p class="mute">Freelancers, their work availability and status.</p></div><button class="btn acc" data-act="agAdd">+ Add agent</button></div>
   <div class="row"><input id="agQ" type="search" placeholder="Search by name, role or time zone" value="${esc(ui.q)}" style="flex:1 1 240px;width:auto">
   <select id="agSort" style="width:auto"><option value="hours"${ui.sort==='hours'?' selected':''}>Sort: most hours available</option><option value="name"${ui.sort==='name'?' selected':''}>Sort: name A–Z</option><option value="recent"${ui.sort==='recent'?' selected':''}>Sort: recently submitted</option></select>
   <label class="chk"><input type="checkbox" id="agInact"${ui.inactive?' checked':''}> Show inactive</label></div><div id="agList"></div></section>`:cur==='timesheets'?`<div id="atList"></div>`:cur==='contracts'?`<div id="ctList"></div>`:cur==='managers'?`<div id="mgList"></div>`:cur==='reports'?`<div id="rpList" class="viz"></div><div id="rpTip" hidden></div>`:`<div id="apList"></div>`}
@@ -479,11 +479,28 @@ function clientHTML(){const c=S.people[sess.cid];const k=ckey(c.company);const e
 
 const aeActHTML=id=>`${ui.confirm==='ae:'+id?`<div class="row"><span>Delete this entry?</span><button class="btn sm danger ghost" data-act="aeDel" data-id="${esc(id)}">Delete</button><button class="btn sm link" data-act="unconfirm">Keep</button></div>`:`<button class="btn ghost danger" data-act="confirm" data-k="ae:${esc(id)}">Delete entry</button>`}<button class="btn acc" data-act="aeSave" data-id="${esc(id)}">Save changes</button>`;
 const paintAeAct=()=>{const el=$('#aeAct');if(el&&ui.modal&&ui.modal.type==='entry')el.innerHTML=aeActHTML(ui.modal.id)};
+const PORTAL_URL='https://portal.speak-2-connect.com';
+const tempPw=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';const r=new Uint32Array(6);crypto.getRandomValues(r);return'S2C-'+[...r].map(x=>A[x%A.length]).join('')};
+async function addAgent(form){const fd=Object.fromEntries(new FormData(form));const err=$('#agAddErr');const fail=m=>{err.textContent=m;return};
+ const name=String(fd.name||'').trim(),email=String(fd.email||'').trim().toLowerCase(),pw=String(fd.pw||'').trim();ui.addAg={name,email,pw};
+ if(!name)return fail('Enter the agent\'s full name.');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return fail('Enter a valid email address.');if(pw.length<6)return fail('The temporary password needs at least 6 characters.');
+ if(!db)return fail('Saving is not available here.');const id='f_'+slug(email);let ex=S.people[id];if(!ex){try{const d=await col('people').doc(id).get();if(d.exists)ex=d.data()}catch(e){return fail('Could not check this email. Try again.')}}
+ if(ex)return fail(`An account with this email already exists${ex.name?` (${ex.name})`:''}. Open their profile to reset their password instead.`);
+ const now=Date.now();const doc={role:'freelancer',name,email,password:pw,mustChange:true,passwordSetAt:now,status:'active',onboarded:false,createdAt:now,createdBy:sess.admin&&sess.admin.name||'admin'};
+ if(!await W(()=>col('people').doc(id).set(doc),`${name} added`))return;ui.addAg={done:id,doc,pw};paint('modalBody',modalBody())}
 function openModal(m){ui.modal=m;$('#modal').innerHTML=`<div class="overlay" data-act="closeOverlay"><div class="modal" role="dialog" aria-modal="true"><div class="row sp"><h2>${esc(m.title)}</h2><button class="x" data-act="closeModal" aria-label="Close">×</button></div><div id="modalBody">${modalBody()}</div></div></div>`}
 function closeModal(){ui.modal=null;$('#modal').innerHTML=''}
 function modalBody(){const m=ui.modal;if(!m)return'';
  if(m.type==='slip'){const p=S.payslips[m.id];if(!p)return'<p class="mute">This payslip was removed.</p>';const adm=view()==='admin';
   return slipHTML(p)+`<div class="row sp" style="margin-top:14px"><button class="btn ghost" data-act="copySlip" data-id="${m.id}">Copy as text</button>${adm?`<div class="row"><button class="btn ghost" data-act="editSlip" data-id="${m.id}">Edit</button><button class="btn acc" data-act="release" data-id="${m.id}">${p.status==='released'?'Unrelease':'Release to freelancer'}</button></div>`:''}</div>`}
+ if(m.type==='addAgent'){const a=ui.addAg||{};if(a.done){const p=S.people[a.done]||a.doc||{};return`<div class="notice" role="status"><div><b>${esc(p.name)} has been added.</b> Send them these sign-in details privately. When they first sign in, they'll be asked to set their own password, then fill in their profile.</div></div>
+  <dl class="dl" style="margin-top:14px"><dt>Portal</dt><dd>${esc(PORTAL_URL)}</dd><dt>Email</dt><dd>${esc(p.email)}</dd><dt>Temporary password</dt><dd><code style="font-size:16px">${esc(a.pw)}</code></dd></dl>
+  <div class="row sp" style="margin-top:16px"><button class="btn ghost" data-act="agAddMore">Add another agent</button><span class="row"><button class="btn" data-act="agAddCopy">Copy sign-in details</button><button class="btn acc" data-act="closeModal">Done</button></span></div>`}
+  return`<form class="stackf" id="agAddForm" novalidate><label class="f"><span class="req">Full name</span><input name="name" required autocomplete="off" value="${esc(a.name||'')}"></label>
+  <label class="f"><span class="req">Email</span><input name="email" type="email" required autocomplete="off" value="${esc(a.email||'')}"><small>They sign in with this email.</small></label>
+  <label class="f"><span class="req">Temporary password</span><span class="row" style="flex-wrap:nowrap"><input name="pw" id="agAddPw" type="text" required minlength="6" autocomplete="off" spellcheck="false" value="${esc(a.pw||'')}" style="flex:1"><button type="button" class="btn ghost sm" data-act="agAddGen">Generate</button></span><small>At least 6 characters. They'll be asked to change it the first time they sign in.</small></label>
+  <p class="small" id="agAddErr" role="alert" style="color:#c42b1c;margin:0"></p>
+  <div class="row" style="justify-content:flex-end"><button type="button" class="btn link" data-act="closeModal">Cancel</button><button type="submit" class="btn acc">Add agent</button></div></form>`}
  if(m.type==='agent'){const p=S.people[m.id];if(!p)return'';const av=p.availability;
   const sh=ui.showPw&&ui.showPw[m.id];
   return`<div style="display:grid;gap:16px">${portfolioHTML(p,true)}<section class="card soft"><div class="row sp"><h3>Sign-in details</h3><span class="small mute">Visible to admins only. Share privately if the freelancer forgets.</span></div>
@@ -634,6 +651,10 @@ const ACT={
  saveFx:async()=>{const fx=Math.round(+$('#fxIn').value*10000)/10000;if(!(fx>0)){toast('Enter a valid exchange rate.');return}await W(()=>db.doc('settings/app').set({...S.settings,fx,fxUpdated:Date.now()}),`Exchange rate saved: $1 = ${php(fx)}`)},
  ctSub:d=>{ui.ctSub=d.k;ui.ctEnd='';ui.ctDel='';paint('ctList',contractsHTML())},
  otOk:d=>otDecide(d.id,ui.aweek,true),otNo:d=>otDecide(d.id,ui.aweek,false),
+ agAdd:()=>{ui.addAg={pw:tempPw()};openModal({type:'addAgent',title:'Add agent'});setTimeout(()=>$('#agAddForm [name=name]')?.focus(),0)},
+ agAddMore:()=>{ui.addAg={pw:tempPw()};paint('modalBody',modalBody());setTimeout(()=>$('#agAddForm [name=name]')?.focus(),0)},
+ agAddGen:()=>{const i=$('#agAddPw');if(i)i.value=tempPw()},
+ agAddCopy:async()=>{const a=ui.addAg||{};const p=S.people[a.done]||a.doc||{};try{await navigator.clipboard.writeText(`Speak2Connect Portal\n${PORTAL_URL}\nEmail: ${p.email}\nTemporary password: ${a.pw}\nYou'll be asked to set your own password when you first sign in.`);toast('Sign-in details copied')}catch(e){toast('Copy was blocked by the browser.')}},
  ctNew:()=>{ui.ctForm={startDate:today()};openModal({type:'ctnew',title:'New contract'})},
  ctEdit:d=>{const c=S.contracts[d.id];if(!c)return;ui.ctEnd='';ui.ctForm={editId:d.id,pid:c.pid,client:c.client,ctype:c.contractType==='milestone'?'milestone':'hourly',agentRate:c.agentRate,agentUnit:c.agentUnit,clientRate:c.clientRate,clientWeekly:c.clientWeekly,upworkFee:c.upworkFee,startDate:c.startDate||''};openModal({type:'ctnew',title:'Edit contract'})},
  rpMode:d=>{ui.rpMode=d.k;ui.rpN='';renderData()},rpRefresh:()=>{ui.rp=null;renderData()},rpTable:()=>{ui.rpTable=!ui.rpTable;renderData()},
@@ -675,7 +696,7 @@ const ACT={
  closeModal:()=>closeModal(),closeOverlay:(d,e)=>{if(e.target.classList.contains('overlay'))closeModal()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACT[b.dataset.act];if(f){if(b.tagName==='A')return;f(b.dataset,e)}});
-document.addEventListener('submit',e=>{if(e.target.id==='loginForm'){e.preventDefault();login(e.target)}if(e.target.id==='ctForm'){e.preventDefault();saveContract(e.target)}});
+document.addEventListener('submit',e=>{if(e.target.id==='loginForm'){e.preventDefault();login(e.target)}if(e.target.id==='ctForm'){e.preventDefault();saveContract(e.target)}if(e.target.id==='agAddForm'){e.preventDefault();addAgent(e.target)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(ui.rateMenu){ui.rateMenu='';paint('apList',adminPayHTML());return}if(ui.modal)closeModal();else if(ui.bellOpen){ui.bellOpen=false;renderData()}}});
 const val=t=>t.type==='checkbox'?t.checked:t.value;
 function onField(e){const t=e.target,ds=t.dataset;

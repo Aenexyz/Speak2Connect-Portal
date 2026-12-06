@@ -52,6 +52,7 @@ Live versions:
   - **End contract** asks for an end date and moves the contract to Ended. The agent can no longer log hours for that client.
   - The first time an admin opens the portal after contracts were added, active contracts are created automatically from existing rates and timesheets (client bid rate left as "Not set").
 - **Notifications** for availability submissions.
+- **Add agent** (Agents tab): enter full name, email and a temporary password (or click **Generate**). The account is created right away; copy the sign-in details and send them privately. When the agent first signs in with the temporary password, they must choose their own password, then complete their profile questions.
 - **Agents:** three subtabs: **Available agents**, **Not available** and **All agents** (every freelancer with their availability status, active contract count and Manager/Inactive tags). Sort by hours available, by name or by most recent; search; open each agent's full profile; mark agents active or inactive.
 - **Timesheets:** weekly grid of agents by day. Click an agent to see their entries, then click an entry to view, edit or delete it.
 - **Reports** (payroll admin only): pick **By week** or **By month** and a date range (8–52 weeks or 6–24 months).
