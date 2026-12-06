@@ -208,6 +208,7 @@ const saveSess=()=>LS.set('snl.sess',sess);
 const wk0=wkStart(today());
 const ui={loginRole:sess.lastRole||'',ftab:'profile',atab:'agents',fweek:wk0,aweek:wk0,pweek:wk0,cweek:wk0,sort:'hours',q:'',inactive:false,
  ob:{},step:0,editing:false,av:null,availOpen:false,ts:null,expanded:{},confirm:'',bellOpen:false,modal:null,busy:false};
+{const m=location.hash.match(/^#reset=([A-Za-z0-9]{16,64})$/);if(m){ui.resetTok=m[1];ui.loginMode='reset'}}
 const toast=m=>{const t=$('#toast');t.innerHTML=`<div class="toast" role="status">${esc(m)}</div>`;clearTimeout(toast.h);toast.h=setTimeout(()=>t.innerHTML='',3200)};
 const dbNote=m=>{$('#dbnote').innerHTML=m?`<div class="dbnote">${esc(m)}</div>`:''};
 async function W(fn,ok){if(!db){toast('Storage is not available here, so nothing was saved.');return false}
@@ -257,11 +258,12 @@ const makeHead=a=>`${a.role==='Other'?(a.roleOther||'Remote professional'):a.rol
 
 function view(){
  if((location.hash==='#admin'||ui.adminLogin)&&!sess.admin)return'adminLogin';
+ if(ui.loginMode==='reset'&&ui.resetTok)return'login';
  if(sess.mode==='admin'&&sess.admin)return'admin';
  if(sess.mode==='freelancer'&&sess.fid){if(!loaded||(db&&!GOT.has('me:'+sess.fid)))return'loading';const p=S.people[sess.fid];if(!p)return'login';return p.onboarded&&!ui.editing?'freelancer':'onboard'}
  return'login'}
 let lastView='';
-function render(){sync();const v=view();lastView=v;const app=$('#app');
+function render(){sync();const v=view();lastView=v;const app=$('#app');if(v==='login'&&db&&!mailCache.v&&!mailCache.busy){mailCache.busy=true;mailCfg().then(c=>{mailCache.busy=false;if(c.on&&view()==='login')render()})}
  if(v==='loading'){app.innerHTML=`<div class="login"><p class="mute">Loading your workspace…</p></div>`;return}
  if(v==='login'||v==='adminLogin'){app.innerHTML=loginHTML(v);return}
  if(v==='onboard'){if(!Object.keys(ui.ob).length){const p=S.people[sess.fid];ui.ob=LS.get('snl.ob.'+sess.fid,null)||{name:p.name}}app.innerHTML=header(v)+`<main id="ob"></main>`;renderOnboard();return}
@@ -284,13 +286,13 @@ function header(v){const p=v==='admin'?{name:sess.admin.name}:S.people[v==='clie
  const unread=Object.values(S.notes).filter(n=>!n.read).length;
  return `<header class="top"><div class="brand"><img src="${EMB}" alt=""><div><b>Speak2Connect</b><span>PORTAL</span></div></div>
  <div class="who"><span class="pill">${label} · ${esc(p.name||'')}</span>
- ${v==='admin'?`<button class="btn sm bell" data-act="bell" aria-label="Notifications">Notifications<i id="bellN"${unread?'':' hidden'}>${unread}</i></button><button class="btn sm" data-act="discordOpen">Discord</button>`:''}
+ ${v==='admin'?`<button class="btn sm bell" data-act="bell" aria-label="Notifications">Notifications<i id="bellN"${unread?'':' hidden'}>${unread}</i></button><button class="btn sm" data-act="discordOpen">Discord</button><button class="btn sm" data-act="mailOpen">Email</button>`:''}
  <button class="btn sm" data-act="signout">Sign out</button></div></header>`}
 const ICON={client:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
  freelancer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/></svg>'};
 function loginHTML(v){
  const r=v==='adminLogin'?'admin':'freelancer';
- const cr=ui.loginMode==='create',fg=ui.loginMode==='forgot',np=ui.loginMode==='newpw';
+ const cr=ui.loginMode==='create',fg=ui.loginMode==='forgot',rs=ui.loginMode==='reset'&&!!ui.resetTok,np=ui.loginMode==='newpw'||rs;
  const f=r==='freelancer'&&fg?(ui.resetSent?'':`<label class="f"><span class="req">Email</span><input name="email" type="email" required autocomplete="email"></label><p class="small" id="loginErr" role="alert" style="color:#c42b1c;margin:0"></p>`)
   :r==='freelancer'&&np?`<label class="f"><span class="req">New password</span><input name="pass" type="password" required minlength="6" autocomplete="new-password"><small>At least 6 characters.</small></label><label class="f"><span class="req">Confirm new password</span><input name="pass2" type="password" required minlength="6" autocomplete="new-password"></label><p class="small" id="loginErr" role="alert" style="color:#c42b1c;margin:0"></p>`
   :r==='freelancer'?`${cr?`<label class="f"><span class="req">Full name</span><input name="name" required autocomplete="name"></label>`:''}<label class="f"><span class="req">Email</span><input name="email" type="email" required autocomplete="email"></label>
@@ -300,9 +302,9 @@ function loginHTML(v){
   :r==='admin'?`<label class="f"><span class="req">Username</span><input name="user" required autocomplete="username" autocapitalize="off" spellcheck="false"></label><label class="f"><span class="req">Password</span><input name="pass" type="password" required autocomplete="current-password"></label><p class="small" id="loginErr" role="alert" style="color:#c42b1c;margin:0"></p>`:'';
  return `
  <div class="login"><div class="lcard"><img class="logo" src="${LOGO}" alt="Speak2Connect Portal">
- ${r==='admin'?`<div><h1>Admin sign-in</h1><p class="mute">For HR, company and payroll admins.</p></div>`:fg?`<div><h1>Reset your password</h1><p class="mute">Enter the email you sign in with. Your admin will give you a temporary password.</p></div>`:np?`<div><h1>Choose a new password</h1><p class="mute">Hi ${esc(ui.pending&&ui.pending.name||'')}, you signed in with a temporary password. Choose your own to continue.</p></div>`:`<div><h1>Welcome to the portal</h1><p class="mute">Sign in to your freelancer account for your profile, timesheets and payslips.</p></div>`}
- ${r==='freelancer'&&fg&&ui.resetSent?`<div class="card soft" role="status" style="text-align:left"><b>Request sent</b><p class="small" style="margin:4px 0 0">Your admin has been notified. Once they give you a temporary password, sign in with it and you'll be asked to choose a new one.</p></div><button class="btn ghost" data-act="loginMode" data-k="signin">Back to sign in</button>`:''}
- ${f?`<form class="stackf" id="loginForm" data-role="${r}" data-mode="${r==='admin'?'admin':ui.loginMode||'signin'}">${f}<button class="btn acc" type="submit">${r==='admin'?'Sign in as admin':cr?'Create account':fg?'Request password reset':np?'Save and continue':'Sign in'}</button>
+ ${r==='admin'?`<div><h1>Admin sign-in</h1><p class="mute">For HR, company and payroll admins.</p></div>`:fg?`<div><h1>Reset your password</h1><p class="mute">Enter the email you sign in with${mailOn()?" and we'll email you a link to set a new password.":'. Your admin will give you a temporary password.'}</p></div>`:rs?`<div><h1>Set a new password</h1><p class="mute">Choose a new password for your freelancer account.</p></div>`:np?`<div><h1>Choose a new password</h1><p class="mute">Hi ${esc(ui.pending&&ui.pending.name||'')}, you signed in with a temporary password. Choose your own to continue.</p></div>`:`<div><h1>Welcome to the portal</h1><p class="mute">Sign in to your freelancer account for your profile, timesheets and payslips.</p></div>`}
+ ${r==='freelancer'&&fg&&ui.resetSent?`<div class="card soft" role="status" style="text-align:left">${ui.resetSent==='mail'?`<b>Check your email</b><p class="small" style="margin:4px 0 0">We sent a password reset link to <b>${esc(ui.resetEmail||'')}</b>. It works for 1 hour. If it isn't in your inbox, check spam.</p>`:`<b>Request sent</b><p class="small" style="margin:4px 0 0">Your admin has been notified. Once they give you a temporary password, sign in with it and you'll be asked to choose a new one.</p>`}</div><button class="btn ghost" data-act="loginMode" data-k="signin">Back to sign in</button>`:''}
+ ${f?`<form class="stackf" id="loginForm" data-role="${r}" data-mode="${r==='admin'?'admin':ui.loginMode||'signin'}">${f}<button class="btn acc" type="submit">${r==='admin'?'Sign in as admin':cr?'Create account':fg?(mailOn()?'Email me a reset link':'Request password reset'):np?'Save and continue':'Sign in'}</button>
  ${r==='admin'?'':(fg||np)?`<p class="small mute" style="text-align:center"><button type="button" class="btn link" data-act="loginMode" data-k="signin">Back to sign in</button></p>`:cr?`<p class="small mute" style="text-align:center">Already have an account? <button type="button" class="btn link" data-act="loginMode" data-k="signin">Sign in</button></p>`:`<p class="small mute" style="text-align:center">New freelancer? <button type="button" class="btn link" data-act="loginMode" data-k="create">Create an account</button><br><button type="button" class="btn link" data-act="loginMode" data-k="forgot">Forgot your password?</button></p>`}</form>`:''}
  ${r==='admin'?`<button class="btn link" data-act="leaveAdmin">Back to freelancer sign-in</button>`:`<p class="small"><a href="#admin">Admin sign-in</a></p>`}
  </div></div>`}
@@ -487,15 +489,19 @@ async function addAgent(form){const fd=Object.fromEntries(new FormData(form));co
  if(!db)return fail('Saving is not available here.');const id='f_'+slug(email);let ex=S.people[id];if(!ex){try{const d=await col('people').doc(id).get();if(d.exists)ex=d.data()}catch(e){return fail('Could not check this email. Try again.')}}
  if(ex)return fail(`An account with this email already exists${ex.name?` (${ex.name})`:''}. Open their profile to reset their password instead.`);
  const now=Date.now();const doc={role:'freelancer',name,email,password:pw,mustChange:true,passwordSetAt:now,status:'active',onboarded:false,createdAt:now,createdBy:sess.admin&&sess.admin.name||'admin'};
- if(!await W(()=>col('people').doc(id).set(doc),`${name} added`))return;ui.addAg={done:id,doc,pw};paint('modalBody',modalBody())}
+ if(!await W(()=>col('people').doc(id).set(doc),`${name} added`))return;const mc=await mailCfg(true);ui.addAg={done:id,doc,pw,mail:mc.on?'sending':'off'};paint('modalBody',modalBody());
+ if(mc.on)await agMail()}
+async function agMail(){const a=ui.addAg;if(!a||!a.done)return;const p=S.people[a.done]||a.doc;a.mail='sending';if(ui.modal&&ui.modal.type==='addAgent')paint('modalBody',modalBody());
+ const m=welcomeMail(p.name,p.email,a.pw);const r=await sendMail(p.email,m.subject,m.html,m.text);a.mail=r.ok?'sent':'failed';a.mailErr=r.err||'';
+ if(r.ok)await W(()=>col('people').doc(a.done).update({welcomeSentAt:Date.now()}));if(ui.addAg===a&&ui.modal&&ui.modal.type==='addAgent')paint('modalBody',modalBody())}
 function openModal(m){ui.modal=m;$('#modal').innerHTML=`<div class="overlay" data-act="closeOverlay"><div class="modal" role="dialog" aria-modal="true"><div class="row sp"><h2>${esc(m.title)}</h2><button class="x" data-act="closeModal" aria-label="Close">×</button></div><div id="modalBody">${modalBody()}</div></div></div>`}
 function closeModal(){ui.modal=null;$('#modal').innerHTML=''}
 function modalBody(){const m=ui.modal;if(!m)return'';
  if(m.type==='slip'){const p=S.payslips[m.id];if(!p)return'<p class="mute">This payslip was removed.</p>';const adm=view()==='admin';
   return slipHTML(p)+`<div class="row sp" style="margin-top:14px"><button class="btn ghost" data-act="copySlip" data-id="${m.id}">Copy as text</button>${adm?`<div class="row"><button class="btn ghost" data-act="editSlip" data-id="${m.id}">Edit</button><button class="btn acc" data-act="release" data-id="${m.id}">${p.status==='released'?'Unrelease':'Release to freelancer'}</button></div>`:''}</div>`}
- if(m.type==='addAgent'){const a=ui.addAg||{};if(a.done){const p=S.people[a.done]||a.doc||{};return`<div class="notice" role="status"><div><b>${esc(p.name)} has been added.</b> Send them these sign-in details privately. When they first sign in, they'll be asked to set their own password, then fill in their profile.</div></div>
+ if(m.type==='addAgent'){const a=ui.addAg||{};if(a.done){const p=S.people[a.done]||a.doc||{};return`<div class="notice" role="status"><div><b>${esc(p.name)} has been added.</b> ${a.mail==='sent'?`A welcome email with the portal link and these sign-in details was sent to <b>${esc(p.email)}</b>.`:a.mail==='sending'?'Sending the welcome email…':a.mail==='failed'?`The welcome email couldn't be sent, so send them these details yourself.`:'Send them these sign-in details privately. (Set up Email in the header to send welcome emails automatically.)'} When they first sign in, they'll be asked to set their own password, then fill in their profile.</div></div>${a.mail==='failed'?`<p class="small" style="color:#c42b1c;margin:8px 0 0">${esc(String(a.mailErr||'').slice(0,200))}</p>`:''}
   <dl class="dl" style="margin-top:14px"><dt>Portal</dt><dd>${esc(PORTAL_URL)}</dd><dt>Email</dt><dd>${esc(p.email)}</dd><dt>Temporary password</dt><dd><code style="font-size:16px">${esc(a.pw)}</code></dd></dl>
-  <div class="row sp" style="margin-top:16px"><button class="btn ghost" data-act="agAddMore">Add another agent</button><span class="row"><button class="btn" data-act="agAddCopy">Copy sign-in details</button><button class="btn acc" data-act="closeModal">Done</button></span></div>`}
+  <div class="row sp" style="margin-top:16px"><span class="row"><button class="btn ghost" data-act="agAddMore">Add another agent</button>${a.mail==='sent'||a.mail==='failed'?`<button class="btn ghost" data-act="agMailAgain">${a.mail==='sent'?'Send email again':'Try sending again'}</button>`:''}</span><span class="row"><button class="btn" data-act="agAddCopy">Copy sign-in details</button><button class="btn acc" data-act="closeModal">Done</button></span></div>`}
   return`<form class="stackf" id="agAddForm" novalidate><label class="f"><span class="req">Full name</span><input name="name" required autocomplete="off" value="${esc(a.name||'')}"></label>
   <label class="f"><span class="req">Email</span><input name="email" type="email" required autocomplete="off" value="${esc(a.email||'')}"><small>They sign in with this email.</small></label>
   <label class="f"><span class="req">Temporary password</span><span class="row" style="flex-wrap:nowrap"><input name="pw" id="agAddPw" type="text" required minlength="6" autocomplete="off" spellcheck="false" value="${esc(a.pw||'')}" style="flex:1"><button type="button" class="btn ghost sm" data-act="agAddGen">Generate</button></span><small>At least 6 characters. They'll be asked to change it the first time they sign in.</small></label>
@@ -510,7 +516,7 @@ function modalBody(){const m=ui.modal;if(!m)return'';
   <section class="card"><h3>Availability</h3>${av&&av.unavailable?`<p><span class="badge warn">Not available at the moment</span>${av.backOn?` · expected back <b>${esc(fmtDY(av.backOn))}</b>`:''} · updated ${ago(av.submittedAt)}</p>${av.notes?`<p class="mute">“${esc(av.notes)}”</p>`:''}`:av?`<p>Up to <b>${hrs(av.hours)}</b> per week${av.windowHours&&av.windowHours>av.hours?` (within ${hrs(av.windowHours)} of time windows)`:''} · ${esc(av.tz)} · sent ${ago(av.submittedAt)}</p>${weekStrip(av)}${av.notes?`<p class="mute">“${esc(av.notes)}”</p>`:''}`:'<p class="mute">Not submitted yet.</p>'}</section>
   <div class="row sp"><span class="small mute">Status: ${p.status==='inactive'?'Inactive':'Active'}${p.isManager?' · <span class="badge acc">Manager</span>':''}</span><span class="row"><button class="btn ghost" data-act="mgrTag" data-id="${m.id}">${p.isManager?'Remove manager tag':'Tag as manager'}</button><button class="btn ghost" data-act="toggleActive" data-id="${m.id}">${p.status==='inactive'?'Mark active':'Mark inactive'}</button></span></div></div>`}
  if(m.type==='ctnew')return ctFormHTML();
- if(m.type==='discord')return discordHTML();
+ if(m.type==='discord')return discordHTML();if(m.type==='email')return emailHTML();
  if(m.type==='pw'){const me=S.people[sess.fid]||{};return`<form class="stackf">${me.password?'<label class="f">Current password<input id="pwOld" type="password" autocomplete="current-password"></label>':'<input id="pwOld" type="hidden" value="">'}<label class="f">New password<input id="pwNew" type="password" minlength="6" autocomplete="new-password"><small>At least 6 characters.</small></label><label class="f">Confirm new password<input id="pwNew2" type="password" autocomplete="new-password"></label><p class="small" id="pwErr" role="alert" style="color:#c42b1c;margin:0"></p><div class="row sp"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button type="button" class="btn acc" data-act="savePw">Change password</button></div></form>`}
  if(m.type==='entry'){const e=S.timesheets[m.id];if(!e)return'<p class="mute">This entry was removed.</p>';
   return`<dl class="dl" style="margin-bottom:16px"><dt>Agent</dt><dd>${esc(e.pname)}</dd><dt>Submitted</dt><dd>${e.createdAt?new Date(e.createdAt).toLocaleString('en-US'):'—'}${e.updatedAt&&e.updatedAt!==e.createdAt?` · edited ${ago(e.updatedAt)}`:''}</dd></dl>
@@ -539,12 +545,23 @@ async function login(form){const fd=Object.fromEntries(new FormData(form));const
   const role=ADMINS[h];if(!role){err.textContent='Incorrect username or password.';form.pass.value='';form.pass.focus();return}
   sess.admin={name:String(fd.user).trim(),v:2,role};ui.atab='agents';sess.mode='admin';ui.adminLogin=false;saveSess();if(location.hash==='#admin')history.replaceState(null,'',location.pathname+location.search);render();return}
  const err=$('#loginErr');const fail=m=>{err.textContent=m;return};const pass=String(fd.pass||'');const mode=form.dataset.mode;const create=mode==='create';
+ if(mode==='reset'){if(!db)return fail('Saving is not available here.');if(pass.length<6)return fail('Passwords are at least 6 characters.');if(pass!==String(fd.pass2||''))return fail('The two passwords do not match.');
+  let t=null;try{const g=await col('resets').doc(ui.resetTok).get();if(g.exists)t=g.data()}catch(e){return fail('Could not check the reset link. Try again.')}
+  if(!t||t.used||!(t.expires>Date.now()))return fail('This reset link has expired or was already used. Go back to sign in and choose "Forgot your password?" again.');
+  if(!await W(()=>col('people').doc(t.pid).update({password:pass,mustChange:false,resetRequestedAt:'',passwordSetAt:Date.now()}),'Password saved'))return;
+  await W(()=>col('resets').doc(ui.resetTok).update({used:true,usedAt:Date.now()}));let nm='';try{const g=await col('people').doc(t.pid).get();nm=g.exists?g.data().name:''}catch(e){}
+  ui.resetTok='';ui.loginMode='signin';history.replaceState(null,'',location.pathname+location.search);sess.fid=t.pid;sess.mode='freelancer';ui.ob=LS.get('snl.ob.'+t.pid,null)||{name:nm};ui.step=0;ui.editing=false;saveSess();render();return}
  if(mode==='newpw'){const pd=ui.pending;if(!pd)return fail('Please sign in again.');if(pass.length<6)return fail('Passwords are at least 6 characters.');if(pass!==String(fd.pass2||''))return fail('The two passwords do not match.');if(pass===pd.temp)return fail('Choose a password different from the temporary one.');
   if(!await W(()=>col('people').doc(pd.id).update({password:pass,mustChange:false,resetRequestedAt:'',passwordSetAt:Date.now()}),'Password saved'))return;
   ui.pending=null;ui.loginMode='signin';sess.fid=pd.id;sess.mode='freelancer';ui.ob=LS.get('snl.ob.'+pd.id,null)||{name:pd.name};ui.step=0;ui.editing=false;saveSess();render();return}
  if(!/^\S+@\S+\.\S+$/.test(email))return fail('Enter a valid email address.');
  if(mode==='forgot'){if(!db)return fail('Saving is not available here.');const fid='f_'+slug(email);let fx=null;try{const d=await col('people').doc(fid).get();if(d.exists)fx=d.data()}catch(e){}
   if(!fx||fx.role!=='freelancer')return fail('No freelancer account uses this email. Check the spelling.');
+  const mc=await mailCfg();if(mc.on){if(fx.resetMailAt&&Date.now()-fx.resetMailAt<60e3){ui.resetSent='mail';ui.resetEmail=email;render();return}
+   const tok=randTok();const okT=await W(()=>col('resets').doc(tok).set({pid:fid,email,created:Date.now(),expires:Date.now()+3600e3,used:false}));
+   if(okT){const m=resetMail(fx.name,tok);const r=await sendMail(email,m.subject,m.html,m.text);if(r.ok){await W(()=>col('people').doc(fid).update({resetMailAt:Date.now()}));ui.resetSent='mail';ui.resetEmail=email;render();return}
+    console.error('reset mail',r.err)}
+   err.textContent="We couldn't send the email, so your admin has been asked to help instead."}
   if(!(fx.resetRequestedAt&&Date.now()-fx.resetRequestedAt<10*60e3)){if(!await W(()=>col('people').doc(fid).update({resetRequestedAt:Date.now()})))return;await W(()=>col('notes').add({kind:'reset',pid:fid,text:`${fx.name} requested a password reset`,at:Date.now(),read:false}))}
   ui.resetSent=true;render();return}
  if(pass.length<6)return fail('Passwords are at least 6 characters.');
@@ -569,7 +586,7 @@ function setPath(o,path,v){const ks=path.split('.');let x=o;for(let i=0;i<ks.len
 
 const ACT={
  pick:d=>{ui.loginRole=d.k;render();setTimeout(()=>$('#loginForm input')?.focus(),0)},
- loginMode:d=>{ui.loginMode=d.k;ui.resetSent=false;if(d.k!=='newpw')ui.pending=null;render();setTimeout(()=>$('#loginForm input')?.focus(),0)},
+ loginMode:d=>{ui.loginMode=d.k;ui.resetSent=false;if(ui.resetTok&&d.k!=='reset'){ui.resetTok='';history.replaceState(null,'',location.pathname+location.search)}if(d.k!=='newpw')ui.pending=null;render();setTimeout(()=>$('#loginForm input')?.focus(),0)},
  showPw:d=>{ui.showPw=ui.showPw||{};ui.showPw[d.id]=!ui.showPw[d.id];paint('modalBody',modalBody())},
  copyPw:async d=>{const p=S.people[d.id];try{await navigator.clipboard.writeText(`Speak2Connect Portal\nEmail: ${p.email}\nPassword: ${p.password||''}`);toast('Sign-in details copied')}catch(e){toast('Copy was blocked by the browser.')}},
  setPw:async d=>{const i=$('#newPw');const v=i?String(i.value):'';if(v.length<6){toast('Passwords are at least 6 characters.');return}if(await W(()=>col('people').doc(d.id).update({password:v,mustChange:true,resetRequestedAt:'',passwordSetAt:Date.now()}),'Temporary password set. Share it with the freelancer.')){ui.showPw=ui.showPw||{};ui.showPw[d.id]=true;i.value='';i.blur();paint('modalBody',modalBody())}},
@@ -633,6 +650,13 @@ const ACT={
   if(!x.client||!x.date||x.hours<=0){toast('Check the client, date and times.');return}if(await W(()=>col('timesheets').doc(d.id).set(x),'Entry saved'))closeModal()},
  aeDel:async d=>{ui.confirm='';if(await W(()=>col('timesheets').doc(d.id).delete(),'Entry deleted'))closeModal();else paintAeAct()},
  openAgent:async d=>{openModal({type:'agent',id:d.id,title:'Freelancer profile',live:1});if(db&&PH[d.id]===undefined){try{const g=await col('photos').doc(d.id).get();PH[d.id]=g.exists&&g.data().photo||''}catch(e){PH[d.id]=''}if(ui.modal&&ui.modal.id===d.id)paint('modalBody',modalBody())}},
+ mailOpen:async()=>{ui.mailDraft=await mailCfg(true);openModal({type:'email',title:'Email settings'})},
+ mailTest:async()=>{const c=mailForm();const to=String(($('#mail-test')||{}).value||'').trim();ui.mailTestTo=to;const e=$('#mailErr');e.textContent='';
+  if(!(c.serviceId&&c.templateId&&c.publicKey))return void(e.textContent='Fill in all three values first.');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))return void(e.textContent='Enter an email address to send the test to.');
+  toast('Sending test email…');const m=welcomeMail('Test Agent',to,'S2C-Example1');const r=await sendMail(to,'[Test] '+m.subject,m.html,m.text,{...c,on:true});
+  if(r.ok)toast('Test email sent to '+to+'. Check the inbox (and spam).');else e.textContent='EmailJS said: '+String(r.err).slice(0,200)},
+ mailSave:async()=>{const c=mailForm();const e=$('#mailErr');const n=[c.serviceId,c.templateId,c.publicKey].filter(Boolean).length;if(n&&n<3)return void(e.textContent='Fill in all three values, or clear all three to turn email off.');
+  if(await W(()=>db.doc('settings/email').set({...c,updatedAt:Date.now(),updatedBy:sess.admin&&sess.admin.name||''}),n?'Email settings saved':'Email turned off')){mailCache.v={...c,on:n===3};mailCache.at=Date.now();closeModal()}},
  discordOpen:async()=>{ui.hookDraft=await hooks(true);openModal({type:'discord',title:'Discord notifications'})},
  discordSave:async()=>{const g=k=>String(($('#hook-'+k)||{}).value||'').trim();const t=g('timein'),c=g('contracts'),n=g('ended');const e=$('#hookErr');
   for(const[v,l]of[[t,'time-in'],[c,'new contracts'],[n,'ended contracts']])if(v&&!HOOK.test(v)){e.textContent=`The ${l} link doesn't look like a Discord webhook. It should start with https://discord.com/api/webhooks/`;return}
@@ -653,6 +677,7 @@ const ACT={
  otOk:d=>otDecide(d.id,ui.aweek,true),otNo:d=>otDecide(d.id,ui.aweek,false),
  agAdd:()=>{ui.addAg={pw:tempPw()};openModal({type:'addAgent',title:'Add agent'});setTimeout(()=>$('#agAddForm [name=name]')?.focus(),0)},
  agAddMore:()=>{ui.addAg={pw:tempPw()};paint('modalBody',modalBody());setTimeout(()=>$('#agAddForm [name=name]')?.focus(),0)},
+ agMailAgain:()=>agMail(),
  agAddGen:()=>{const i=$('#agAddPw');if(i)i.value=tempPw()},
  agAddCopy:async()=>{const a=ui.addAg||{};const p=S.people[a.done]||a.doc||{};try{await navigator.clipboard.writeText(`Speak2Connect Portal\n${PORTAL_URL}\nEmail: ${p.email}\nTemporary password: ${a.pw}\nYou'll be asked to set your own password when you first sign in.`);toast('Sign-in details copied')}catch(e){toast('Copy was blocked by the browser.')}},
  ctNew:()=>{ui.ctForm={startDate:today()};openModal({type:'ctnew',title:'New contract'})},
@@ -914,6 +939,42 @@ function managersHTML(){const all=people('freelancer');const ms=all.filter(p=>p.
 setInterval(()=>{const el=$('#clkEl');const p=S.people[sess.fid];if(el&&p&&p.clock)el.textContent=durTxt(Date.now()-p.clock.inAt);if(view()==='admin'&&ui.atab==='managers'&&people('freelancer').some(x=>x.clock))paint('mgList',managersHTML())},30000);
 const HOOK=/^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
 let hookCache={v:null,at:0};
+// ---- Email through EmailJS (static site, no server). settings/email {serviceId, templateId, publicKey}
+const mailCache={v:null,at:0};
+async function mailCfg(force){if(!db)return{on:false};if(!force&&mailCache.v&&Date.now()-mailCache.at<300000)return mailCache.v;let d={};try{const g=await db.doc('settings/email').get();if(g.exists)d=g.data()}catch(e){}
+ d.on=!!(d.serviceId&&d.templateId&&d.publicKey);mailCache.v=d;mailCache.at=Date.now();return d}
+const mailOn=()=>!!(mailCache.v&&mailCache.v.on);
+const randTok=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';const r=new Uint32Array(32);crypto.getRandomValues(r);return[...r].map(x=>A[x%A.length]).join('')};
+const portalBase=()=>/^https?:$/.test(location.protocol)&&!/claude\.(ai|site)|claudeusercontent/.test(location.host)?location.origin+location.pathname:PORTAL_URL+'/';
+async function sendMail(to,subject,html,text,cfg){const c=cfg||await mailCfg();if(!c.on)return{ok:false,err:'Email is not set up.'};
+ try{const r=await fetch('https://api.emailjs.com/api/v1.0/email/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:c.serviceId,template_id:c.templateId,user_id:c.publicKey,template_params:{to_email:to,subject,html,message:text,from_name:'Speak2Connect Portal'}})});
+  if(r.ok)return{ok:true};return{ok:false,err:(await r.text().catch(()=>''))||('Error '+r.status)}}catch(e){return{ok:false,err:'Could not reach the email service.'}}}
+const mailWrap=(title,body)=>`<div style="background:#f3f5f9;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#0f172a"><div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0"><div style="background:#0b1530;padding:18px 24px;color:#ffffff;font-size:18px;font-weight:bold">Speak2Connect <span style="color:#2dd4bf;font-weight:normal">Portal</span></div><div style="padding:24px;font-size:15px;line-height:1.6"><h1 style="font-size:20px;margin:0 0 12px">${title}</h1>${body}</div></div><p style="text-align:center;font-size:12px;color:#64748b;margin:14px 0 0">Speak2Connect · This email was sent from the Speak2Connect Portal.</p></div>`;
+const mailBtn=(href,label)=>`<p style="margin:20px 0"><a href="${href}" style="display:inline-block;background:#14b8a6;color:#0b1530;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px">${label}</a></p>`;
+function welcomeMail(name,email,pw){const url=PORTAL_URL;const he=x=>esc(String(x));
+ const feats=[['Your profile','Answer a few questions about your experience and they become your portfolio. Add a professional photo, your Upwork profile link and a short voice intro (Vocaroo, up to 1 minute).'],['Availability','Share the days and hours you can work and your maximum hours per week, or mark yourself as not available for now. The team is notified when you update it.'],['Submit timesheet','Log your time for each client: date, time in and out, and breaks. Totals are worked out for you. You can log several clients, edit or remove entries, and see each week at a glance.'],['Payslips','See your weekly payslips once payroll releases them.']];
+ const html=mailWrap(`Welcome to Speak2Connect, ${he(name)}!`,`<p style="margin:0 0 12px">Your freelancer account on the Speak2Connect Portal is ready. Sign in with the details below. The first time you sign in, you'll be asked to choose your own password.</p>
+ <table style="border-collapse:collapse;margin:8px 0;font-size:15px"><tr><td style="padding:4px 16px 4px 0;color:#64748b">Email</td><td style="padding:4px 0"><b>${he(email)}</b></td></tr><tr><td style="padding:4px 16px 4px 0;color:#64748b">Temporary password</td><td style="padding:4px 0"><b style="font-family:Consolas,monospace">${he(pw)}</b></td></tr></table>
+ ${mailBtn(url,'Open the portal')}<p style="margin:0 0 6px;font-size:13px;color:#64748b">Or copy this link: <a href="${url}" style="color:#0d9488">${url}</a></p>
+ <h2 style="font-size:16px;margin:22px 0 8px">What you can do in the portal</h2>${feats.map(([t,d])=>`<p style="margin:0 0 10px"><b>${t}</b><br>${d}</p>`).join('')}
+ <p style="margin:18px 0 0">Choose <b>Freelancer</b> on the sign-in page. If you forget your password later, use <b>Forgot your password?</b> and we'll email you a reset link.</p>`);
+ const text=`Welcome to Speak2Connect, ${name}!\n\nYour freelancer account on the Speak2Connect Portal is ready.\nPortal: ${url}\nEmail: ${email}\nTemporary password: ${pw}\nThe first time you sign in, you'll be asked to choose your own password.\n\nWhat you can do in the portal:\n${feats.map(([t,d])=>`- ${t}: ${d}`).join('\n')}`;
+ return{subject:'Welcome to the Speak2Connect Portal',html,text}}
+function resetMail(name,tok){const url=portalBase()+'#reset='+tok;
+ const html=mailWrap('Reset your password',`<p style="margin:0 0 12px">Hi ${esc(name||'')}, we got a request to reset the password for your Speak2Connect Portal account. Click the button to choose a new one. The link works for 1 hour and can be used once.</p>${mailBtn(url,'Set a new password')}<p style="margin:0 0 6px;font-size:13px;color:#64748b">Or copy this link: <a href="${url}" style="color:#0d9488">${url}</a></p><p style="margin:16px 0 0;font-size:13px;color:#64748b">If you didn't ask for this, you can ignore this email. Your password stays the same.</p>`);
+ return{subject:'Reset your Speak2Connect Portal password',html,text:`Hi ${name||''},\n\nUse this link to set a new password for the Speak2Connect Portal (works for 1 hour, once):\n${url}\n\nIf you didn't ask for this, ignore this email.`}}
+function emailHTML(){const c=ui.mailDraft||{};const fld=(k,l,ph)=>`<label class="f"><span>${l}</span><input id="mail-${k}" autocomplete="off" spellcheck="false" placeholder="${ph}" value="${esc(c[k]||'')}"></label>`;
+ return`<div class="stackf"><p class="small" style="margin:0">Emails (welcome emails for new agents and password reset links) are sent through <b>EmailJS</b>, free for up to 200 emails a month.</p>
+ <details><summary class="small"><b>How to set it up (about 10 minutes, once)</b></summary><ol class="small" style="margin:8px 0 0;padding-left:20px;line-height:1.6">
+ <li>Sign up at emailjs.com.</li><li><b>Email Services → Add New Service</b>: choose Gmail or Outlook and connect the mailbox emails should come from. Copy the <b>Service ID</b>.</li>
+ <li><b>Email Templates → Create New Template</b>. Set <b>To Email</b> to <code>{{to_email}}</code>, <b>From Name</b> to <code>{{from_name}}</code> and <b>Subject</b> to <code>{{subject}}</code>. In <b>Content</b>, open the code view (&lt;/&gt;), delete everything and type <code>{{{html}}}</code> (three braces on each side). Save and copy the <b>Template ID</b>.</li>
+ <li><b>Account → General</b>: copy the <b>Public Key</b>.</li><li>Paste the three values below, send a test email, then Save.</li></ol></details>
+ ${fld('serviceId','Service ID','service_xxxxxxx')}${fld('templateId','Template ID','template_xxxxxxx')}${fld('publicKey','Public key','xxxxxxxxxxxxxxxxx')}
+ <div class="f"><span>Send a test email to</span><div class="row" style="flex-wrap:nowrap;gap:8px"><input id="mail-test" type="email" autocomplete="off" placeholder="you@example.com" value="${esc(ui.mailTestTo||'')}" style="flex:1"><button class="btn sm ghost" data-act="mailTest">Send test</button></div></div>
+ <p class="small" id="mailErr" role="alert" style="color:#c42b1c;margin:0"></p>
+ <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn acc" data-act="mailSave">Save</button></div>
+ <p class="small mute" style="margin:0">Leave the boxes blank to turn email off. Without email, "Forgot your password?" notifies an admin instead, and new agents get their details from you.</p></div>`}
+const mailForm=()=>({serviceId:String(($('#mail-serviceId')||{}).value||'').trim(),templateId:String(($('#mail-templateId')||{}).value||'').trim(),publicKey:String(($('#mail-publicKey')||{}).value||'').trim()});
 async function hooks(force){if(!db)return{};if(!force&&hookCache.v&&Date.now()-hookCache.at<300000)return hookCache.v;let d={};try{const g=await db.doc('settings/discord').get();if(g.exists)d=g.data()}catch(e){}
  const v={timein:d.timeinUrl||d.url||'',contracts:d.contractsUrl||d.url||'',ended:d.endedUrl||''};hookCache={v,at:Date.now()};return v}
 async function discord(kind,content,urlOverride){try{const url=urlOverride||(await hooks())[kind];if(!url||!HOOK.test(url))return false;const fd=new FormData();fd.append('payload_json',JSON.stringify({content:String(content).slice(0,1900),allowed_mentions:{parse:[]}}));
