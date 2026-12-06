@@ -46,7 +46,8 @@ label.f,div.f{display:grid;gap:6px;font-weight:600;font-size:14px}label.f small,
 .pill{font-size:13px;padding:6px 12px;border-radius:99px;background:#16224d;color:#cfe0ff;white-space:nowrap}
 .bell{position:relative}.bell i{position:absolute;top:-6px;right:-6px;background:var(--acc);color:#061229;font:700 11px Inter;border-radius:99px;padding:2px 6px;font-style:normal}
 .tabs{display:flex;gap:4px;padding:0 max(5vw,16px);border-bottom:1px solid var(--line);overflow-x:auto;background:var(--bg)}
-.tabs button{border:0;background:none;padding:14px 14px 12px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;min-height:48px}
+.tabs{scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;border:0;background:none;padding:14px 14px 12px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;min-height:48px}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
 main>div{display:grid;gap:20px}main>div:empty{display:none}main{max-width:1240px;margin:0 auto;padding:28px max(4vw,16px) 64px;display:grid;gap:20px}
 .card{border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,24px);background:var(--bg);display:grid;gap:14px;align-content:start}
@@ -146,9 +147,14 @@ form.stackf{display:grid;gap:14px;text-align:left}
 .ratein{width:120px}.ratein.half{width:60px;padding:9px 6px;text-align:center}.ratein.half::-webkit-inner-spin-button,.ratein.half::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.ratein.half{-moz-appearance:textfield;appearance:textfield}.edt input{min-height:38px;padding:6px 8px}
 pre,.scroll{overflow-x:auto}
 @media(prefers-reduced-motion:no-preference){.card,.modal{animation:up .25s ease-out}@keyframes up{from{opacity:0;transform:translateY(6px)}}}
+@media(max-width:430px){.top .brand>div{display:none}}
 @media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}.agent{grid-template-columns:minmax(0,1fr) auto}.agent .wkc{grid-column:1/-1;order:3}
 .tsrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tsrow .cl,.tsrow .bf,.pastrow .cl{grid-column:1/-1}.pastrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-@media(max-width:600px){.hero{grid-template-columns:auto minmax(0,1fr)}.hero .btn{grid-column:1/-1}.week{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:600px){.hero>.row{grid-column:1/-1;justify-content:flex-start!important}.hero h2{overflow-wrap:anywhere}
+.top{padding:8px 12px;gap:8px;flex-wrap:nowrap}.top .pill{display:none}.top .who{flex-wrap:nowrap;gap:6px}.top .who .btn{padding:6px 10px;font-size:13px;min-height:36px}
+.top .brand{gap:8px;min-width:0}.top .brand img{width:36px;height:36px}.top .brand b{font-size:15px}.top .brand span{font-size:9px;letter-spacing:.25em}
+.tabs{padding:0 8px}.tabs button{padding:12px 10px 10px}
+.hero{grid-template-columns:auto minmax(0,1fr)}.hero .btn{grid-column:1/-1}.week{grid-template-columns:repeat(4,minmax(0,1fr))}
 .top{position:static}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tr{border-bottom:1px solid var(--line)}}
 </style><script src="firebase-config.js"></script><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -828,12 +834,12 @@ function repData(P){const fx=+S.settings.fx||0;const cts=Object.values(S.contrac
 const usd0=n=>(+n||0).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
 const usdK=n=>{const a=Math.abs(n);return(n<0?'-':'')+(a>=1e6?'$'+r2(a/1e6)+'M':a>=1e3?'$'+(Math.round(a/100)/10)+'k':'$'+Math.round(a))};
 function niceMax(v){if(v<=0)return 0;const p=Math.pow(10,Math.floor(Math.log10(v)));const m=v/p;return(m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p}
-function barChart({labels,tips,series,fmt,int}){const W_=960,H=250,L=58,Rr=8,T=10,B=28,pw=W_-L-Rr,ph=H-T-B,n=labels.length,k=series.length;
+function barChart({labels,tips,series,fmt,int}){const sm=innerWidth<700;const W_=sm?Math.max(280,Math.round(innerWidth-64)):960,H=sm?220:250,L=sm?46:58,Rr=sm?4:8,T=10,B=28,pw=W_-L-Rr,ph=H-T-B,n=labels.length,k=series.length;
  const all=series.flatMap(s=>s.values);let hi=Math.max(0,...all),lo=Math.min(0,...all);
  if(int)hi=Math.max(hi,4);const step=niceMax(Math.max(hi,-lo,1)/4)||1;hi=Math.ceil(hi/step)*step;lo=Math.floor(lo/step)*step;if(hi===lo)hi=step*4;
  const y=v=>T+ph*(hi-v)/(hi-lo);const gw=pw/n;const bw=Math.max(3,Math.min(24,(gw*.72-(k-1)*2)/k));
  let g='';for(let v=lo;v<=hi+1e-9;v+=step){const yy=y(v);g+=`<line class="${Math.abs(v)<1e-9?'base':'gl'}" x1="${L}" x2="${W_-Rr}" y1="${yy}" y2="${yy}"/><text x="${L-8}" y="${yy+4}" text-anchor="end">${int?Math.round(v):usdK(v)}</text>`}
- const every=Math.ceil(n/(n>14?8:12));let bars='',xl='',hits='';
+ const every=Math.ceil(n/Math.max(3,Math.min(12,Math.floor(pw/58))));let bars='',xl='',hits='';
  labels.forEach((lb,i)=>{const x0=L+gw*i,tw=k*bw+(k-1)*2,bx=x0+(gw-tw)/2;
   series.forEach((s,j)=>{const v=s.values[i];if(!v)return;const x=bx+j*(bw+2),y0=y(0),y1=y(v),hgt=Math.abs(y1-y0);const r=Math.min(4,hgt,bw/2);
    bars+=v>0?`<path fill="${s.color}" d="M${x},${y0}V${y1+r}Q${x},${y1} ${x+r},${y1}H${x+bw-r}Q${x+bw},${y1} ${x+bw},${y1+r}V${y0}Z"/>`
@@ -858,8 +864,10 @@ function reportsHTML(){const P=repPeriods();const rp=ui.rp;const opts=P.mode==='
  <section class="card"><h3>Revenue and income</h3><p class="mute small">What clients were billed, and what was left after the Upwork fee.</p>${barChart({labels,tips,fmt:usd,series:[{name:'Revenue',color:'var(--s1)',values:V('rev')},{name:'Income after fee',color:'var(--s2)',values:V('inc')}]})}</section>
  <section class="card"><h3>Profit</h3><p class="mute small">Income after the Upwork fee minus agent pay. Bars below the line are a loss.</p>${barChart({labels,tips,fmt:usd,series:[{name:'Profit',color:'var(--s3)',values:V('prof')}]})}</section>
  <section class="card"><h3>Contracts</h3><p class="mute small">New contracts by start date and ended contracts by end date.</p>${barChart({labels,tips,int:1,fmt:v=>String(v),series:[{name:'New contracts',color:'var(--s1)',values:V('nw')},{name:'Ended contracts',color:'var(--s2)',values:V('en')}]})}</section>
- <div class="row sp"><span class="small mute">Hover a bar for exact amounts.</span><button class="btn ghost sm" data-act="rpTable">${ui.rpTable?'Hide table':'Show as table'}</button></div>${tbl}</div>`}
-document.addEventListener('mousemove',e=>{const tp=document.getElementById('rpTip');if(!tp)return;const h=e.target.closest&&e.target.closest('.chart .hit');if(!h){tp.hidden=true;return}
+ <div class="row sp"><span class="small mute">Hover over or tap a bar for exact amounts.</span><button class="btn ghost sm" data-act="rpTable">${ui.rpTable?'Hide table':'Show as table'}</button></div>${tbl}</div>`}
+let rpW=innerWidth<700;addEventListener('resize',()=>{const w=innerWidth<700;if(w!==rpW){rpW=w;if(ui.atab==='reports'&&$('#rpList'))paint('rpList',reportsHTML())}});
+document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('.chart .hit');const tp=document.getElementById('rpTip');if(!tp)return;if(!h){tp.hidden=true;return}tp.innerHTML=h.dataset.tip;tp.hidden=false;const r=tp.getBoundingClientRect();const x=Math.min(Math.max(8,e.clientX-r.width/2),innerWidth-r.width-8);let y=e.clientY-r.height-16;if(y<8)y=e.clientY+16;tp.style.left=x+'px';tp.style.top=y+'px'});
+document.addEventListener('mousemove',e=>{if(e.pointerType==='touch')return;const tp=document.getElementById('rpTip');if(!tp)return;const h=e.target.closest&&e.target.closest('.chart .hit');if(!h){tp.hidden=true;return}
  tp.innerHTML=h.dataset.tip;tp.hidden=false;const r=tp.getBoundingClientRect();let x=e.clientX+14,y=e.clientY+14;if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;if(y+r.height>innerHeight-8)y=e.clientY-r.height-14;tp.style.left=x+'px';tp.style.top=y+'px'});
 function contractsHTML(){const all=Object.entries(S.contracts||{}).map(([id,c])=>({id,...c}));const act=all.filter(c=>c.status!=='ended'),end=all.filter(c=>c.status==='ended');const sub=ui.ctSub||'active';const xs=(sub==='active'?act:end);
  const q=(ui.ctQ||'').trim().toLowerCase();const ys=xs.filter(c=>!q||[c.pname,S.people[c.pid]?.name,c.client].join(' ').toLowerCase().includes(q));
