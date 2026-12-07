@@ -264,7 +264,7 @@ function makeSummary(a){const role=(a.role==='Other'?a.roleOther:ROLES[a.role])|
  if(list(a.tools).length)out.push(`Works confidently in ${joinA(list(a.tools))}.`);
  const pl=cleanPast(a.pastList);if(pl.length)out.push(`Has supported ${joinA(pl.map(x=>`${x.name} (${mRange(x)})`))}.`);else if(a.past)out.push(`Has supported ${a.past.trim().replace(/\.$/,'')}.`);
  if(a.education)out.push(`Background: ${a.education.trim().replace(/\.?$/,'.')}`);
- out.push(`Speaks ${joinA(list(a.languages))}${a.speed?`, works on a ${a.speed} Mbps connection`:''}${a.backup?' with backup internet or power':''}${a.shift?`, and prefers ${a.shift.charAt(0).toLowerCase()+a.shift.slice(1)}`:''}.`);
+ out.push(`Speaks ${joinA(list(a.languages))}${a.speed?`, works on a ${a.speed} Mbps connection`:''}${a.backup?' with backup internet or power':''}${a.shift?(/^flexible/i.test(a.shift)?', and has flexible work hours':`, and prefers ${a.shift.charAt(0).toLowerCase()+a.shift.slice(1)}`):''}.`);
  return out.join(' ')}
 const makeHead=a=>`${a.role==='Other'?(a.roleOther||'Remote professional'):a.role} · ${+a.years||0} yr${+a.years===1?'':'s'} experience · ${a.location}`;
 
@@ -922,6 +922,10 @@ async function saveContract(form){const fd=Object.fromEntries(new FormData(form)
  await W(()=>col('clients').doc(k).set({name:client}),`Contract created: ${p.name||'Agent'} with ${client}`);discord('contracts',`📄 **New contract**\n${fmtDY(fd.startDate)} - ${client} - ${p.name||''} - ${unit==='php_wk'?php(ar)+'/week':usd(ar)+'/hr'}`);closeModal();ui.ctSub='active';renderData()}
 async function syncContract(pid,client,patch){const k=ckey(client);for(const[id,c]of Object.entries(S.contracts||{})){if(c.pid===pid&&ckey(c.client)===k&&c.status!=='ended')await W(()=>col('contracts').doc(id).update(patch))}}
 let seeding=false;
+// One-time: older summaries said "and prefers flexible."; reword to "and has flexible work hours."
+let flexing=false;async function fixFlexible(){if(flexing||!db)return;flexing=true;try{const q=await col('people').where('role','==','freelancer').get();
+  for(const d of q.docs){const v=d.data();if(typeof v.summary==='string'&&/,? and prefers flexible\./i.test(v.summary))await col('people').doc(d.id).update({summary:v.summary.replace(/,? and prefers flexible\./ig,', and has flexible work hours.')})}
+  await db.doc('settings/app').set({...S.settings,flexV1:true})}catch(e){console.error('flexible',e);flexing=false}}
 async function seedContracts(){if(seeding||!db)return;seeding=true;try{
   const ex=await col('contracts').get();const have=new Set(ex.docs.map(d=>{const x=d.data();return x.pid+'|'+ckey(x.client)}));
   const pairs=new Map();(await col('rates').get()).docs.forEach(d=>{const x=d.data();if(x.pid&&x.client)pairs.set(x.pid+'|'+ckey(x.client),{pid:x.pid,client:x.client,rate:x.rate,unit:x.unit})});
@@ -1027,7 +1031,7 @@ function sync(){if(!db)return;const n=needs();
  for(const k of Object.keys(SUBS))if(!n[k]){try{SUBS[k]()}catch(e){}delete SUBS[k];delete R[k];GOT.delete(k)}
  for(const[k,mk]of Object.entries(n)){if(SUBS[k])continue;const ref=mk();
   SUBS[k]=ref.onSnapshot(sn=>{const o={};if(sn.docs)sn.docs.forEach(d=>{o[d.id]=d.data()});else if(sn.exists)o[sn.id]=sn.data();R[k]=o;GOT.add(k);derive();
-   if(k==='settings'){if(!S.settings.v2)migrate();else if(!S.settings.noTest)purgeTest();else if(!S.settings.ctV1)seedContracts()}onData()},e=>{console.error(k,e);GOT.add(k);dbNote(e&&e.code==='permission-denied'?'Firebase refused access. In Firebase, check that Firestore Rules say "allow read, write: if request.auth != null;" and are published, and that Anonymous sign-in is enabled.':'Lost connection to storage. Reopen the portal to reconnect.');onData()})}
+   if(k==='settings'){if(!S.settings.v2)migrate();else if(!S.settings.noTest)purgeTest();else if(!S.settings.ctV1)seedContracts();else if(!S.settings.flexV1)fixFlexible()}onData()},e=>{console.error(k,e);GOT.add(k);dbNote(e&&e.code==='permission-denied'?'Firebase refused access. In Firebase, check that Firestore Rules say "allow read, write: if request.auth != null;" and are published, and that Anonymous sign-in is enabled.':'Lost connection to storage. Reopen the portal to reconnect.');onData()})}
  derive();clearTimeout(loadTimer);loadTimer=setTimeout(()=>{if(Object.keys(n).some(k=>!GOT.has(k)))dbNote('Still connecting to storage… Data may take a moment to appear.')},10000)}
 function onData(){if(Object.keys(SUBS).every(k=>GOT.has(k))){clearTimeout(loadTimer);if(/Still connecting/.test($('#dbnote').textContent))dbNote('')}if(view()!==lastView)render();else renderData()}
 const thumbOf=src=>new Promise(ok=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=72;c.getContext('2d').drawImage(i,0,0,72,72);ok(c.toDataURL('image/jpeg',.8))};i.onerror=()=>ok('');i.src=src});
