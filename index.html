@@ -208,7 +208,7 @@ const STEPS=[
  {t:'Your work',d:'What you do and where you have done it.',f:[{k:'role',l:'Primary role',type:'select',opts:Object.keys(ROLES),req:1},{k:'roleOther',l:'If Other, describe your role',ph:'e.g. Medical receptionist'},{k:'years',l:'Years of experience',type:'number',req:1},{k:'industries',l:'Industries you have worked in',type:'tags'},{k:'upwork',l:'Upwork profile link',ph:'https://www.upwork.com/freelancers/~…',hint:'Optional. Open your Upwork profile, copy the link from the address bar and paste it here.'}]},
  {t:'Skills and tools',d:'Add your key skills and the tools you use, and list your languages.',f:[{k:'skills',l:'Key skills',req:1,type:'tags'},{k:'tools',l:'Tools and software',type:'tags'},{k:'languages',l:'Languages',req:1,ph:'English, Filipino'}]},
  {t:'Highlights',d:'Proof of your work.',f:[{k:'pastList',l:'Past clients or companies',type:'past'},{k:'education',l:'Education or certifications',ph:'Optional'}]},
- {t:'Setup and voice',d:'Your workstation and a short voice introduction.',f:[{k:'speed',l:'Internet speed (Mbps)',type:'number'},{k:'backup',l:'I have backup internet or power',type:'check'},{k:'shift',l:'Preferred shift',type:'select',opts:SHIFTS},{k:'vocaroo',l:'Vocaroo link to your voice recording',req:1,ph:'https://voca.ro/…',hint:'Record a short introduction at vocaroo.com, then paste the share link here. Keep it to 1 minute or less.'},{k:'vocOk',l:'My recording is 1 minute or shorter',type:'check',req:1}]}
+ {t:'Setup and voice',d:'Your workstation and a short voice introduction.',f:[{k:'speed',l:'Internet speed (Mbps)',type:'number'},{k:'backup',l:'I have backup internet or power',type:'check'},{k:'shift',l:'Preferred shift',type:'select',opts:SHIFTS},{k:'vocaroo',l:'Vocaroo link to your voice recording (optional)',ph:'https://voca.ro/…',hint:'Record a short introduction at vocaroo.com and paste the share link here, keeping it to 1 minute or less. You can also add it later from Edit portfolio.'},{k:'vocOk',l:'My recording is 1 minute or shorter',type:'check'}]}
 ];
 let db=null,loaded=false;
 const S={people:{},timesheets:{},rates:{},payslips:{},notes:{},clients:{},settings:{fx:0}};
@@ -358,7 +358,7 @@ function renderOnboard(){const el=$('#ob');if(!el)return;const a=ui.ob;
   <h2>Your portfolio summary</h2><p class="mute">We wrote this from your answers. Edit anything before you save it.</p>
   <label class="f">Headline<input data-ob="headline" value="${esc(a.headline)}"></label>
   <label class="f">Summary<textarea data-ob="summary" rows="8">${esc(a.summary)}</textarea></label>
-  <p class="small">Voice introduction: <a href="${esc(a.vocaroo)}" target="_blank" rel="noopener">${esc(a.vocaroo)}</a></p>
+  <p class="small">${a.vocaroo?`Voice introduction: <a href="${esc(a.vocaroo)}" target="_blank" rel="noopener">${esc(a.vocaroo)}</a>`:'<span class="mute">No voice introduction yet. You can add one later from Edit portfolio.</span>'}</p>
   <div class="row sp"><button class="btn ghost" data-act="obBack">Back</button><div class="row"><button class="btn ghost" data-act="obRegen">Rewrite from my answers</button><button class="btn acc" data-act="obSave">Save portfolio</button></div></div></section>`;return}
  const st=STEPS[ui.step];
  el.innerHTML=`<section class="card" style="max-width:820px;margin:0 auto;width:100%"><div class="steps">${STEPS.map((_,i)=>`<i class="${i<=ui.step?'on':''}"></i>`).join('')}</div>
@@ -618,7 +618,7 @@ function obValidate(){const st=STEPS[ui.step];for(const q of st.f){const v=ui.ob
  if(st.f.some(q=>q.k==='roleOther')&&ui.ob.role==='Other'&&!String(ui.ob.roleOther||'').trim())return'Please describe your role.';
  if(st.f.some(q=>q.k==='pastList')){for(const x of ui.ob.pastList||[]){const any=String(x.name||'').trim()||x.start||x.end||x.current;if(!any)continue;const n=String(x.name||'').trim()||'each past client';if(!String(x.name||'').trim())return'Enter the client or company name for each past client, or remove the empty row.';if(!x.start)return`Add the month you started with ${n}.`;if(!x.current&&!x.end)return`Add the month you finished with ${n}, or tick “Still working here”.`;if(!x.current&&x.end<x.start)return`The end month for ${n} is before the start month.`}}
  if(st.f.some(q=>q.k==='upwork')){const u=String(ui.ob.upwork||'').trim();ui.ob.upwork=u;if(u&&!UPRE.test(u))return'Paste your full Upwork profile link, starting with https://www.upwork.com/';}
- if(st.f.some(q=>q.k==='vocaroo')&&!VOC.test(String(ui.ob.vocaroo||'').trim()))return'Paste a Vocaroo share link, e.g. https://voca.ro/abc123 or https://vocaroo.com/abc123.';return''}
+ if(st.f.some(q=>q.k==='vocaroo')){const v=String(ui.ob.vocaroo||'').trim();ui.ob.vocaroo=v;if(v&&!VOC.test(v))return'Paste a Vocaroo share link, e.g. https://voca.ro/abc123 or https://vocaroo.com/abc123, or leave it blank for now.';if(v&&!ui.ob.vocOk)return'Tick “My recording is 1 minute or shorter”, or leave the Vocaroo link blank for now.'}return''}
 function setPath(o,path,v){const ks=path.split('.');let x=o;for(let i=0;i<ks.length-1;i++)x=x[ks[i]];x[ks[ks.length-1]]=v}
 
 const ACT={
@@ -638,7 +638,7 @@ const ACT={
  tourStart:()=>{ui.bellOpen=false;ui.tour=0;tourShow()},tourNext:()=>{if(ui.tour==null)return;if(ui.tour>=tourSteps().length-1)return tourEnd();ui.tour++;tourShow()},tourBack:()=>{if(ui.tour>0){ui.tour--;tourShow()}},tourEnd:()=>tourEnd(),
  signout:()=>{if(ui.tour!=null)tourEnd();ui.loginMode='signin';ui.resetSent=false;ui.pending=null;const v=view();if(v==='admin'){delete sess.admin;ui.adminLogin=false}else if(v==='client')delete sess.cid;else delete sess.fid;sess.mode='';ui.ts=null;ui.availOpen=false;closeModal();saveSess();render()},
  tab:d=>{if(view()==='admin'){ui.atab=d.k;if(d.k==='reports'&&ui.rp){const cut=addD(wkStart(today()),-7);for(const w of Object.keys(ui.rp.cache))if(w>=cut)delete ui.rp.cache[w];ui.rp.err=''}}else ui.ftab=d.k;ui.confirm='';render()},
- obNext:()=>{ui.mselOpen='';document.querySelectorAll('[data-tag]').forEach(i=>{if(i.value.trim()){addTag(i.dataset.tag,i.value);i.value=''}});const err=obValidate();if(err){$('#obErr').textContent=err;return}ui.step++;if(ui.step>=STEPS.length){ui.ob.vocaroo=ui.ob.vocaroo.trim();ui.ob.summary=makeSummary(ui.ob);ui.ob.headline=makeHead(ui.ob)}renderOnboard();scrollTo(0,0)},
+ obNext:()=>{ui.mselOpen='';document.querySelectorAll('[data-tag]').forEach(i=>{if(i.value.trim()){addTag(i.dataset.tag,i.value);i.value=''}});const err=obValidate();if(err){$('#obErr').textContent=err;return}ui.step++;if(ui.step>=STEPS.length){ui.ob.vocaroo=String(ui.ob.vocaroo||'').trim();ui.ob.summary=makeSummary(ui.ob);ui.ob.headline=makeHead(ui.ob)}renderOnboard();scrollTo(0,0)},
  pickPhoto:()=>{$('#photoIn')?.click()},
  rmPhoto:async()=>{if(await W(()=>col('people').doc(sess.fid).update({photo:'',thumb:'',photoUpdatedAt:Date.now()}),'Photo removed'))await W(()=>col('photos').doc(sess.fid).delete())},
  pastAdd:()=>{ui.ob.pastList=(ui.ob.pastList||[]).concat([newPast()]);renderOnboard();const r=document.querySelectorAll('.pastrow');r[r.length-1]?.querySelector('input')?.focus()},
@@ -651,7 +651,7 @@ const ACT={
  obCancel:()=>{ui.editing=false;render()},
  obRegen:()=>{ui.ob.summary=makeSummary(ui.ob);ui.ob.headline=makeHead(ui.ob);renderOnboard()},
  obSave:async()=>{const a=ui.ob;const profile={};STEPS.forEach(s=>s.f.forEach(q=>{if(!['vocaroo','vocOk'].includes(q.k))profile[q.k]=a[q.k]??''}));profile.pastList=cleanPast(a.pastList);profile.past='';
-  const ok=await W(()=>col('people').doc(sess.fid).update({name:String(a.name).trim(),profile,summary:a.summary,headline:a.headline,vocaroo:a.vocaroo,onboarded:true,profileUpdatedAt:Date.now()}),'Portfolio saved');
+  const ok=await W(()=>col('people').doc(sess.fid).update({name:String(a.name).trim(),profile,summary:a.summary,headline:a.headline,vocaroo:String(a.vocaroo||'').trim(),onboarded:true,profileUpdatedAt:Date.now()}),'Portfolio saved');
   if(ok){LS.set('snl.ob.'+sess.fid,null);ui.editing=false;ui.ftab='profile';render()}},
  editPortfolio:()=>{const p=S.people[sess.fid];ui.ob={...clone(p.profile),pastList:cleanPast(p.profile&&p.profile.pastList).length?cleanPast(p.profile.pastList):(p.profile&&p.profile.past?[{...newPast(),name:p.profile.past}]:[newPast()]),name:p.name,vocaroo:p.vocaroo,vocOk:true,summary:p.summary,headline:p.headline};ui.step=0;ui.editing=true;render()},
  openAvail:d=>{const av=S.people[sess.fid].availability;ui.av=av?clone(av):{tz:myTZ,notes:'',days:Object.fromEntries(DAYS.map((d,i)=>[d,{on:i<5,start:'09:00',end:'18:00'}]))};if(!ui.av.tz)ui.av.tz=myTZ;if(!ui.av.days)ui.av.days=Object.fromEntries(DAYS.map((d,i)=>[d,{on:i<5,start:'09:00',end:'18:00'}]));ui.av.mode=d&&d.k==='unavailable'?'unavailable':'available';if(ui.av.mode==='available'&&av&&av.unavailable)ui.av.notes='';ui.availOpen=true;renderData();renderAvail();$('#availForm').scrollIntoView({behavior:'smooth'})},
