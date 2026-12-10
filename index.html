@@ -93,8 +93,8 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 @media(max-width:480px){.top .bell .lbl{display:none}.top .bell .ico{display:inline}.top .hdisc{display:none}.top .who{gap:5px}.rswitch button{padding:6px 8px}}
 .cgrp td{background:rgba(20,184,166,.10);border-top:2px solid rgba(20,184,166,.35);padding:8px 12px!important;font-size:14px}.cgrp td::before{display:none!important}tr.cgrp:first-child td{border-top:0}
 .ahgrid{width:100%;border-collapse:collapse}.ahgrid th{text-align:center;font-size:13px;padding:4px 2px}.ahgrid td{padding:4px 3px;text-align:center;vertical-align:top}
-.ahgrid td::before{display:none}
-@media(max-width:600px){.ahgrid thead{display:none}.ahgrid tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ahgrid td{padding:0;text-align:left}
+.ahgrid td::before{display:none}.ahgrid .ahcl{text-align:left;min-width:150px;padding-right:10px;font-size:14px}.ahgrid .ahcl select{width:auto;max-width:190px}.ahgrid tbody tr+tr td,.ahgrid tbody tr+tr th{border-top:1px solid var(--line)}.ahgrid tfoot th,.ahgrid tfoot td{border-top:2px solid var(--line);padding-top:8px}
+@media(max-width:600px){.ahgrid thead{display:none}.ahgrid tbody tr,.ahgrid tfoot tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 0}.ahgrid .ahcl{grid-column:1/-1;padding:0}.ahgrid tfoot td[colspan]{display:none}.ahgrid tfoot tr{display:flex;justify-content:space-between;align-items:center}.ahgrid tfoot td::before{display:none!important}.ahgrid td{padding:0;text-align:left}
  .ahgrid td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute);margin-bottom:3px;white-space:nowrap}.ahgrid .ahtot{display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:9px}}
 .ahin{width:100%;min-width:52px;text-align:center;padding:8px 4px}.ahin.changed{border-color:#14b8a6;box-shadow:0 0 0 2px rgba(20,184,166,.25);font-weight:700}
 .btn.bulge{border:1px solid #9be3c4;border-radius:999px;padding:8px 18px;color:#0b5d3f;font-weight:700;background:linear-gradient(180deg,#e9fbf2 0%,#c9f2de 55%,#b3ebd0 100%);
@@ -611,32 +611,45 @@ function addHClients(pid,w){const set=new Map();const add=c=>{if(c&&!set.has(cke
  entries().filter(e=>e.pid===pid&&inWeek(e,w)).forEach(e=>add(e.client));if(S.people[pid]?.isManager)add(MGR_CLIENT);return[...set.values()]}
 function addHCur(pid,client,w){const o={};for(let i=0;i<7;i++)o[addD(w,i)]=0;if(!pid||!client)return o;
  entries().filter(e=>e.pid===pid&&inWeek(e,w)&&ckey(e.client)===ckey(client)).forEach(e=>{o[e.date]=r2((o[e.date]||0)+(+e.hours||0))});return o}
+// Rows: one per client. Clients with hours this week are listed automatically; "+ Add client hours" adds a row
+// whose client is picked from the agent's other contract clients (strict dropdown, no free text).
+function addHInit(pid){const w=ui.aweek;const have=[];const seen=new Set();
+ entries().filter(e=>e.pid===pid&&inWeek(e,w)).sort((a,b)=>a.client.localeCompare(b.client)).forEach(e=>{const k=ckey(e.client);if(!seen.has(k)){seen.add(k);have.push({client:e.client,fixed:true})}});
+ if(!have.length&&pid){const opt=addHClients(pid,w);if(opt.length)have.push({client:opt[0],fixed:false})}return have}
+const ahKey=(c,d)=>ckey(c)+'|'+d;
 function addHHTML(){const a=ui.addH;const w=ui.aweek;const fs=people('freelancer').filter(p=>p.status!=='inactive'||p.id===a.pid).sort((x,y)=>x.name.localeCompare(y.name));
- const cl=a.pid?addHClients(a.pid,w):[];if(a.pid&&!a.client&&cl.length)a.client=cl[0];const cur=addHCur(a.pid,a.client,w);a.cur=cur;
- const v=d=>a.vals&&a.vals[d]!=null?a.vals[d]:(cur[d]?String(cur[d]):'');const days=[...Array(7)].map((_,i)=>addD(w,i));
- const tot=r2(days.reduce((t,d)=>t+(parseFloat(v(d))||0),0));const prevOk=addHOk(addD(w,-7)),nextOk=addHOk(addD(w,7));
+ const days=[...Array(7)].map((_,i)=>addD(w,i));const prevOk=addHOk(addD(w,-7)),nextOk=addHOk(addD(w,7));const all=a.pid?addHClients(a.pid,w):[];
+ const used=new Set(a.rows.map(r=>ckey(r.client)));const left=all.filter(c=>!used.has(ckey(c)));
+ const v=(r,d,cur)=>{const k=ahKey(r.client,d);return a.vals[k]!=null?a.vals[k]:(cur[d]?String(cur[d]):'')};let wk=0;
+ const rowsH=a.rows.map((r,ri)=>{const cur=addHCur(a.pid,r.client,w);const opts=[r.client,...left].filter(Boolean);let rt=0;
+  const cells=days.map(d=>{const val=v(r,d,cur);rt+=parseFloat(val)||0;const ch=a.vals[ahKey(r.client,d)]!=null&&(parseFloat(a.vals[ahKey(r.client,d)])||0)!==(cur[d]||0);
+   return`<td data-l="${esc(fmtD(d).replace(',',''))}"><input class="ahin${ch?' changed':''}" data-ahd="${d}" data-ahr="${ri}" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="${esc(val)}" placeholder="0" aria-label="${esc(r.client)} hours on ${esc(fmtD(d))}"></td>`}).join('');wk+=rt;
+  return`<tr class="ahrow"><th scope="row" class="ahcl">${r.fixed?`<b>${esc(r.client)}</b>`:`<span class="row" style="gap:6px;flex-wrap:nowrap"><select data-ahsel="${ri}" aria-label="Client for new row">${opts.map(c=>`<option${ckey(c)===ckey(r.client)?' selected':''}>${esc(c)}</option>`).join('')}</select><button class="btn link sm" data-act="addHRm" data-k="${ri}" aria-label="Remove this client row" title="Remove row">×</button></span>`}</th>${cells}<td class="n ahtot" data-l="Total"><b data-ahtot="${ri}">${hrs(r2(rt))}</b></td></tr>`}).join('');
  return`<div class="stackf" id="addHForm"><div class="row sp"><b>Week of ${esc(fmtD(w))} – ${esc(fmtDY(addD(w,6)))}</b><span class="row" style="gap:6px"><button class="btn sm ghost" data-act="addHWk" data-k="-7"${prevOk?'':' disabled'} aria-label="Previous week">◀</button><button class="btn sm ghost" data-act="addHWk" data-k="7"${nextOk?'':' disabled'} aria-label="Next week">▶</button></span></div>
  <p class="small mute" style="margin:-6px 0 0">You can add or edit hours for this week and up to 2 weeks back.</p>
- <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"><label class="f"><span class="req">Agent</span><select id="ahAgent"><option value="">Choose an agent…</option>${fs.map(p=>`<option value="${esc(p.id)}"${a.pid===p.id?' selected':''}>${esc(p.name)}${p.status==='inactive'?' (inactive)':''}</option>`).join('')}</select></label>
- <label class="f"><span class="req">Client</span><input id="ahClient" list="ahClients" autocomplete="off" value="${esc(a.client||'')}" placeholder="${a.pid?(cl.length?'Choose or type a client':'No active contract: type the client'):'Choose an agent first'}"${a.pid?'':' disabled'}><datalist id="ahClients">${cl.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label></div>
- ${a.pid?`<div class="scroll"><table class="ahgrid"><thead><tr>${days.map(d=>`<th>${esc(fmtD(d).split(',')[0])}<br><span class="small mute">${esc(fmtD(d).split(', ')[1]||'')}</span></th>`).join('')}<th>Total</th></tr></thead><tbody><tr>
- ${days.map(d=>{const ch=a.vals&&a.vals[d]!=null&&(parseFloat(a.vals[d])||0)!==(cur[d]||0);return`<td data-l="${esc(fmtD(d).replace(',',''))}"><input class="ahin${ch?' changed':''}" data-ahd="${d}" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="${esc(v(d))}" placeholder="0" aria-label="Hours on ${esc(fmtD(d))}"${a.client?'':' disabled'}>${ch?`<div class="small mute">was ${hrs(cur[d]||0)}</div>`:''}</td>`}).join('')}<td class="n ahtot" data-l="Total"><b id="ahTot">${hrs(tot)}</b></td></tr></tbody></table></div>
- <p class="small mute" style="margin:0">Hours in decimals (7.5 = 7 h 30 min). Boxes start with what's already logged for this client. Change a day to replace it; clear it or enter 0 to remove that day's hours. Unchanged days are left as they are.</p>
+ <label class="f" style="max-width:420px"><span class="req">Agent</span><select id="ahAgent"><option value="">Choose an agent…</option>${fs.map(p=>`<option value="${esc(p.id)}"${a.pid===p.id?' selected':''}>${esc(p.name)}${p.status==='inactive'?' (inactive)':''}</option>`).join('')}</select></label>
+ ${a.pid?(a.rows.length?`<div class="scroll"><table class="ahgrid"><thead><tr><th class="ahcl">Client</th>${days.map(d=>`<th>${esc(fmtD(d).split(',')[0])}<br><span class="small mute">${esc(fmtD(d).split(', ')[1]||'')}</span></th>`).join('')}<th>Total</th></tr></thead><tbody>${rowsH}</tbody>
+  ${a.rows.length>1?`<tfoot><tr><th class="ahcl">Week total</th><td colspan="7"></td><td class="n" data-l="Week total"><b id="ahTot">${hrs(r2(wk))}</b></td></tr></tfoot>`:''}</table></div>`
+  :`<div class="notice warn small" role="status"><div>${esc(S.people[a.pid]?.name||'This agent')} has no active contract for this week, so there's no client to add hours for. Add a contract on the Contracts tab first.</div></div>`)
+  +`${left.length?`<div><button class="btn sm ghost" data-act="addHRow">+ Add client hours</button></div>`:a.rows.length&&all.length>1?'':''}
+ <p class="small mute" style="margin:0">Hours in decimals (7.5 = 7 h 30 min). Boxes start with what's already logged. Change a day to replace it; clear it or enter 0 to remove that day's hours. Unchanged days are left as they are.</p>
  <label class="f"><span>Note (optional)</span><input id="ahNote" value="${esc(a.note||'')}" placeholder="e.g. Added from Upwork report"></label>`:''}
  <p class="small" id="ahErr" role="alert" style="color:#c42b1c;margin:0"></p>
- <div class="row" style="justify-content:flex-end"><button class="btn link" data-act="closeModal">Cancel</button><button class="btn acc" data-act="addHSave"${a.pid?'':' disabled'}>Save hours</button></div></div>`}
-function addHPaint(focus){if(!ui.modal||ui.modal.type!=='addHours')return;const f=document.activeElement&&document.activeElement.id;paint('modalBody',modalBody());const id=focus||f;const el=id?document.getElementById(id):null;if(el&&el.focus)el.focus()}
+ <div class="row" style="justify-content:flex-end"><button class="btn link" data-act="closeModal">Cancel</button><button class="btn acc" data-act="addHSave"${a.pid&&a.rows.length?'':' disabled'}>Save hours</button></div></div>`}
+function addHPaint(focus){if(!ui.modal||ui.modal.type!=='addHours')return;const f=document.activeElement&&document.activeElement.id;const mb=document.getElementById('modalBody');if(mb)mb.innerHTML=modalBody();const id=focus||f;const el=id?document.getElementById(id):null;if(el&&el.focus)el.focus()}
 async function addHSave(){const a=ui.addH,w=ui.aweek,err=$('#ahErr');const fail=m=>{err.textContent=m};if(!addHOk(w))return fail('You can only add hours for this week and up to 2 weeks back.');
- const p=S.people[a.pid];if(!p)return fail('Choose an agent.');const client=String(($('#ahClient')||{}).value||a.client||'').trim();if(!client)return fail('Choose or type the client.');a.client=client;
- const cur=addHCur(a.pid,client,w);const days=[...Array(7)].map((_,i)=>addD(w,i));const ch=[];
- for(const d of days){const raw=a.vals&&a.vals[d]!=null?String(a.vals[d]).trim():null;if(raw==null)continue;const h=raw===''?0:parseFloat(raw);if(!isFinite(h)||h<0||h>24)return fail(`Hours on ${fmtD(d)} must be between 0 and 24.`);if(r2(h)!==(cur[d]||0))ch.push([d,r2(h)])}
+ const p=S.people[a.pid];if(!p)return fail('Choose an agent.');if(!a.rows.length)return fail('Add a client first.');
+ const allowed=new Set(addHClients(a.pid,w).map(ckey));const days=[...Array(7)].map((_,i)=>addD(w,i));const ch=[];
+ for(const r of a.rows){if(!allowed.has(ckey(r.client)))return fail(`${r.client} isn't one of this agent's clients for this week.`);const cur=addHCur(a.pid,r.client,w);
+  for(const d of days){const raw=a.vals[ahKey(r.client,d)];if(raw==null)continue;const t=String(raw).trim();const h=t===''?0:parseFloat(t);
+   if(!isFinite(h)||h<0||h>24)return fail(`${r.client}: hours on ${fmtD(d)} must be between 0 and 24.`);if(r2(h)!==(cur[d]||0))ch.push([r.client,d,r2(h),cur[d]||0])}}
  if(!ch.length)return fail('Nothing changed. Edit at least one day.');ui.busy=true;const now=Date.now(),by=sess.admin&&sess.admin.name||'admin',note=String(($('#ahNote')||{}).value||'').trim();
- const old=entries().filter(e=>e.pid===a.pid&&inWeek(e,w)&&ckey(e.client)===ckey(client));let ok=true;
- for(const[d,h]of ch){for(const e of old.filter(e=>e.date===d))ok=ok&&await W(()=>col('timesheets').doc(e.id).delete());
+ const wkEs=entries().filter(e=>e.pid===a.pid&&inWeek(e,w));let ok=true;
+ for(const[client,d,h]of ch){for(const e of wkEs.filter(e=>e.date===d&&ckey(e.client)===ckey(client)))ok=ok&&await W(()=>col('timesheets').doc(e.id).delete());
   if(h>0)ok=ok&&await W(()=>col('timesheets').add({pid:a.pid,pname:p.name,client,date:d,wk:w,pw:a.pid+'|'+w,timeIn:'',timeOut:'',breakMin:0,hours:h,manual:true,addedBy:by,note,createdAt:now,updatedAt:now}))}
  ui.busy=false;if(!ok)return fail('Some days could not be saved. Check your connection and try again.');
- if(ckey(client)===ckey(MGR_CLIENT))otCheck(a.pid,w);const net=r2(ch.reduce((t,[d,h])=>t+h-(cur[d]||0),0));
- toast(`Saved ${ch.length} day${ch.length===1?'':'s'} for ${p.name} (${client}): ${net>=0?'+':'−'}${hrs(Math.abs(net))} this week`);closeModal();renderData()}
+ if(ch.some(c=>ckey(c[0])===ckey(MGR_CLIENT)))otCheck(a.pid,w);const net=r2(ch.reduce((t,c)=>t+c[2]-c[3],0));
+ toast(`Saved ${ch.length} day${ch.length===1?'':'s'} for ${p.name}: ${net>=0?'+':'−'}${hrs(Math.abs(net))} this week`);closeModal();renderData()}
 function adminTsHTML(){const w=ui.aweek;const es=entries().filter(e=>inWeek(e,w));const fs=people('freelancer');const by={};es.forEach(e=>(by[e.pid]=by[e.pid]||[]).push(e));
  const ids=Object.keys(by).sort((a,b)=>(S.people[a]?.name||'').localeCompare(S.people[b]?.name||''));const tot=es.reduce((s,e)=>s+(+e.hours||0),0);
  const missing=noHoursAgents(w,es);
@@ -840,8 +853,10 @@ const ACT={
  confirm:d=>{ui.confirm=d.k;renderData();paintAeAct()},unconfirm:()=>{ui.confirm='';renderData();paintAeAct()},
  tsDel:async d=>{ui.confirm='';if(await W(()=>col('timesheets').doc(d.id).delete(),'Entry removed')&&ui.ts&&ui.ts.editId===d.id){ui.ts=null;renderTsForm()}renderData()},
  wk:d=>{ui[d.k]=+d.d===0?wk0:addD(ui[d.k],+d.d);ui.confirm='';sync();renderData()},
- addH:d=>{let w=ui.aweek;if(!addHOk(w)){w=addD(wkStart(today()),-7);ui.aweek=w;render()}ui.addH={pid:d.id||'',client:d.client||'',vals:{}};openModal({type:'addHours',title:'Add or edit hours'});setTimeout(()=>$(d.id?'#ahClient':'#ahAgent')?.focus(),0)},
- addHWk:d=>{const w=addD(ui.aweek,+d.k);if(!addHOk(w))return;ui.aweek=w;ui.addH.vals={};ui.addH.client='';render();addHPaint()},
+ addH:d=>{let w=ui.aweek;if(!addHOk(w)){w=addD(wkStart(today()),-7);ui.aweek=w;render()}ui.addH={pid:d.id||'',rows:d.id?addHInit(d.id):[],vals:{}};openModal({type:'addHours',title:'Add or edit hours'});setTimeout(()=>$(d.id?'.ahin':'#ahAgent')?.focus(),0)},
+ addHWk:d=>{const w=addD(ui.aweek,+d.k);if(!addHOk(w))return;ui.aweek=w;render();ui.addH.vals={};ui.addH.rows=ui.addH.pid?addHInit(ui.addH.pid):[];addHPaint()},
+ addHRow:()=>{const a=ui.addH;const used=new Set(a.rows.map(r=>ckey(r.client)));const c=addHClients(a.pid,ui.aweek).find(x=>!used.has(ckey(x)));if(!c)return;a.rows.push({client:c,fixed:false});addHPaint();setTimeout(()=>$(`[data-ahsel="${a.rows.length-1}"]`)?.focus(),0)},
+ addHRm:d=>{const a=ui.addH;const r=a.rows[+d.k];if(!r||r.fixed)return;Object.keys(a.vals).filter(k=>k.startsWith(ckey(r.client)+'|')).forEach(k=>delete a.vals[k]);a.rows.splice(+d.k,1);addHPaint()},
  addHSave:()=>{if(!ui.busy)addHSave()},
  cmpPick:()=>{const i=$('#cmpFile');if(i){i.value='';i.click()}},cmpClose:()=>{ui.cmp=null;renderData()},cmpCsv:()=>cmpDownload(),cmpWeek:()=>{if(ui.cmp&&ui.cmp.from){ui.aweek=wkStart(ui.cmp.from);render()}},
  cmpOpen:d=>{ui.expanded[d.id]=true;renderData();setTimeout(()=>{const r=document.querySelector(`#atList tr[data-act=expand][data-id="${CSS.escape(d.id)}"]`);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1600)}},50)},
@@ -954,8 +969,8 @@ function showSug(k,q){const el=$('#sug-'+k);if(!el)return;const C=TAGCFG[k];q=St
  SUG={k,items,idx:items.length&&q?0:-1};
  el.innerHTML=items.map((t,i)=>{const j=q?t.toLowerCase().indexOf(q):0;return`<button type="button" role="option" class="${i===SUG.idx?'on':''}" data-act="tagAdd" data-k="${k}" data-v="${esc(t)}">${esc(t.slice(0,j))}<b>${esc(t.slice(j,j+q.length))}</b>${esc(t.slice(j+q.length))}</button>`}).join('')}
 document.addEventListener('input',e=>{const t=e.target;
- if(t.dataset&&t.dataset.ahd&&ui.addH){ui.addH.vals[t.dataset.ahd]=t.value;const cur=(ui.addH.cur||{})[t.dataset.ahd]||0;t.classList.toggle('changed',(parseFloat(t.value)||0)!==cur);
-  const tot=[...document.querySelectorAll('[data-ahd]')].reduce((s,i)=>s+(parseFloat(i.value)||0),0);const o=$('#ahTot');if(o)o.textContent=hrs(r2(tot));return}
+ if(t.dataset&&t.dataset.ahd&&ui.addH){const a=ui.addH,r=a.rows[+t.dataset.ahr];if(!r)return;a.vals[ahKey(r.client,t.dataset.ahd)]=t.value;const cur=addHCur(a.pid,r.client,ui.aweek)[t.dataset.ahd]||0;t.classList.toggle('changed',(parseFloat(t.value)||0)!==cur);
+  const sum=sel=>[...document.querySelectorAll(sel)].reduce((s,i)=>s+(parseFloat(i.value)||0),0);const rt=$(`[data-ahtot="${t.dataset.ahr}"]`);if(rt)rt.textContent=hrs(r2(sum(`[data-ahr="${t.dataset.ahr}"]`)));const o=$('#ahTot');if(o)o.textContent=hrs(r2(sum('[data-ahd]')));return}
  if(t.id==='ahNote'&&ui.addH){ui.addH.note=t.value;return}if(t.dataset&&t.dataset.tag)showSug(t.dataset.tag,t.value)});
 document.addEventListener('keydown',e=>{const t=e.target;if(!t.dataset||!t.dataset.tag)return;const k=t.dataset.tag;
  if(e.key==='Enter'||e.key===','){e.preventDefault();const v=SUG.k===k&&SUG.idx>=0?SUG.items[SUG.idx]:t.value;if(String(v).trim()){t.value='';addTag(k,v)}return}
@@ -1165,8 +1180,8 @@ function discordHTML(){const h=ui.hookDraft||{};const fld=(k,l,what)=>`<div clas
 function paintAgents(){const el=$('#agList');if(el)el.innerHTML=agentsHTML()}
 document.addEventListener('input',onField);
 document.addEventListener('change',async e=>{const t=e.target;
- if(t.id==='ahAgent'&&ui.addH){ui.addH={pid:t.value,client:'',vals:{}};addHPaint('ahClient');return}
- if(t.id==='ahClient'&&ui.addH){ui.addH.client=t.value.trim();ui.addH.vals={};addHPaint();return}
+ if(t.id==='ahAgent'&&ui.addH){ui.addH={pid:t.value,rows:t.value?addHInit(t.value):[],vals:{},note:ui.addH.note};addHPaint('ahAgent');return}
+ if(t.dataset&&t.dataset.ahsel!=null&&ui.addH){const a=ui.addH,r=a.rows[+t.dataset.ahsel];if(r){Object.keys(a.vals).filter(k=>k.startsWith(ckey(r.client)+'|')).forEach(k=>delete a.vals[k]);r.client=t.value}addHPaint();return}
  if(t.id==='cmpFile'&&t.files&&t.files[0]){loadCmp(t.files[0]);return}
  if(t.dataset&&t.dataset.cmpSt!=null&&ui.cmp){const k=t.dataset.cmpSt;ui.cmp.over={...(ui.cmp.over||{})};if(t.value==='__reset'||!t.value)delete ui.cmp.over[k];else ui.cmp.over[k]=t.value;cmpRepaint();return}
  if(t.id==='cmpSort'&&ui.cmp){ui.cmp.sort=t.value;cmpRepaint('#cmpSort');return}
