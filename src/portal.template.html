@@ -85,6 +85,12 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 .badge.bad{background:rgba(196,43,28,.12);color:#c42b1c;border-color:rgba(196,43,28,.35)}
 @keyframes flashrow{from{background:rgba(20,184,166,.28)}to{background:transparent}}tr.flash td{animation:flashrow 1.6s ease-out}
 .stsel{width:auto;min-height:0;padding:3px 6px;font-size:12px;border-radius:8px;color:var(--mute)}
+.rswitch{display:inline-flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);gap:2px}
+.rswitch button{border:0;background:none;color:#cbd5e1;font:600 13px/1 Inter,system-ui,sans-serif;padding:8px 12px;border-radius:999px;cursor:pointer;min-height:32px}
+.rswitch button[aria-pressed=true]{background:#2dd4bf;color:#0b1530}.rswitch button:focus-visible{outline:2px solid #2dd4bf;outline-offset:2px}
+@media(max-width:600px){.rswitch button{padding:6px 9px;font-size:12px}}
+.top .bell .ico{display:none}
+@media(max-width:480px){.top .bell .lbl{display:none}.top .bell .ico{display:inline}.top .hdisc{display:none}.top .who{gap:5px}.rswitch button{padding:6px 8px}}
 .btn.bulge{border:1px solid #9be3c4;border-radius:999px;padding:8px 18px;color:#0b5d3f;font-weight:700;background:linear-gradient(180deg,#e9fbf2 0%,#c9f2de 55%,#b3ebd0 100%);
  box-shadow:inset 0 2px 0 rgba(255,255,255,.85),inset 0 -3px 6px rgba(16,122,84,.14),0 4px 10px rgba(16,122,84,.18),0 1px 2px rgba(16,122,84,.2);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
 .btn.bulge:hover{transform:translateY(-1px);filter:brightness(1.03);box-shadow:inset 0 2px 0 rgba(255,255,255,.9),inset 0 -3px 6px rgba(16,122,84,.16),0 7px 16px rgba(16,122,84,.24),0 2px 3px rgba(16,122,84,.2)}
@@ -231,6 +237,11 @@ let sess=LS.get('snl.sess',{});if(sess.admin&&sess.admin.v!==2)delete sess.admin
 const TEST_IDS=['f_test@test.com','f_test2@test.com','f_test3@test.com'];
 const ADMINS={'488fad9002c9d855c0d195866ae28734351200c5ccc15ad584b20af096e6eee8':'admin','e97d3e6b74427270e2c594c44a5c0cda1b249246ff3b9e7951e767af1761851f':'payroll'};
 const isPayroll=()=>!!(sess.admin&&sess.admin.role==='payroll');
+// Freelancers who can switch to payroll access after signing in as a freelancer (SHA-256 of the lower-case email).
+const PAY_SWITCH=new Set(["1e3bc6eb2e536f00d248de7e30c8393d54e405226528822a82ad47bd78c2a693", "ecb27260f02d2fe2cfb24f7bf86183475b429e332a4f4971259ed5d5e4667fcc", "72b43baeec10f608bcbc156d3f1f9054072d71b2d21de1505f6dd11c670f4e3c", "ef2cfd0256b9e52c97ff54865bbc1a5c850c03288a81174c48a53dcd391fd47d"]);
+const payOk={};
+function canSwitchPay(fid){const p=S.people[fid];if(!p||!p.email)return false;const e=String(p.email).trim().toLowerCase();
+ if(payOk[e]===undefined){payOk[e]=null;sha256(e).then(h=>{payOk[e]=PAY_SWITCH.has(h);if(payOk[e]||sess.admin&&sess.admin.via)render()})}return payOk[e]===true}
 async function sha256(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const saveSess=()=>LS.set('snl.sess',sess);
 const wk0=wkStart(today());
@@ -285,6 +296,7 @@ function makeSummary(a){const role=(a.role==='Other'?a.roleOther:ROLES[a.role])|
 const makeHead=a=>`${a.role==='Other'?(a.roleOther||'Remote professional'):a.role} · ${+a.years||0} yr${+a.years===1?'':'s'} experience · ${a.location}`;
 
 function view(){
+ if(sess.admin&&sess.admin.via){const p=S.people[sess.fid];if(sess.admin.via!==sess.fid||(p&&(canSwitchPay(sess.fid),payOk[String(p.email||'').trim().toLowerCase()]===false))){delete sess.admin;if(sess.mode==='admin')sess.mode='freelancer';saveSess()}}
  if((location.hash==='#admin'||ui.adminLogin)&&!sess.admin)return'adminLogin';
  if(sess.mode==='admin'&&sess.admin)return'admin';
  if(sess.mode==='freelancer'&&sess.fid){if(!loaded||(db&&!GOT.has('me:'+sess.fid)))return'loading';const p=S.people[sess.fid];if(!p)return'login';return p.onboarded&&!ui.editing?'freelancer':'onboard'}
@@ -346,7 +358,8 @@ function header(v){const p=v==='admin'?{name:sess.admin.name}:S.people[v==='clie
  const unread=Object.values(S.notes).filter(n=>!n.read).length;
  return `<header class="top"><div class="brand"><img src="${EMB}" alt=""><div><b>Speak2Connect</b><span>PORTAL</span></div></div>
  <div class="who"><span class="pill">${label} · ${esc(p.name||'')}</span>
- ${v==='admin'?`<button class="btn sm bell" data-act="bell" aria-label="Notifications">Notifications<i id="bellN"${unread?'':' hidden'}>${unread}</i></button><button class="btn sm" data-act="discordOpen">Discord</button>`:''}
+ ${v==='admin'?`<button class="btn sm bell" data-act="bell" aria-label="Notifications"><span class="lbl">Notifications</span><span class="ico" aria-hidden="true">🔔</span><i id="bellN"${unread?'':' hidden'}>${unread}</i></button><button class="btn sm hdisc" data-act="discordOpen">Discord</button>`:''}
+ ${(v==='freelancer'&&canSwitchPay(sess.fid))||(v==='admin'&&sess.admin.via)?`<div class="rswitch" role="group" aria-label="Switch access"><button data-act="roleSwitch" data-k="freelancer" aria-pressed="${v==='freelancer'}">Freelancer</button><button data-act="roleSwitch" data-k="payroll" aria-pressed="${v==='admin'}">Payroll</button></div>`:''}
  ${v==='freelancer'?`<button class="btn sm" data-act="tourStart" aria-haspopup="dialog">How it works</button>`:''}<button class="btn sm" data-act="signout">Sign out</button></div></header>`}
 const ICON={client:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
  freelancer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/></svg>'};
@@ -732,7 +745,9 @@ const ACT={
  leaveAdmin:()=>{ui.loginMode='signin';ui.resetSent=false;ui.pending=null;ui.adminLogin=false;history.replaceState(null,'',location.pathname+location.search);render()},
  toggle:()=>{const v=view();if(v==='admin'){sess.mode=sess.fid?'freelancer':''}else if(!sess.admin){ui.adminLogin=true}else{sess.mode='admin'}ui.bellOpen=false;closeModal();saveSess();render()},
  tourStart:()=>{ui.bellOpen=false;ui.tour=0;tourShow()},tourNext:()=>{if(ui.tour==null)return;if(ui.tour>=tourSteps().length-1)return tourEnd();ui.tour++;tourShow()},tourBack:()=>{if(ui.tour>0){ui.tour--;tourShow()}},tourEnd:()=>tourEnd(),
- signout:()=>{if(ui.tour!=null)tourEnd();ui.loginMode='signin';ui.resetSent=false;ui.pending=null;const v=view();if(v==='admin'){delete sess.admin;ui.adminLogin=false}else if(v==='client')delete sess.cid;else delete sess.fid;sess.mode='';ui.ts=null;ui.availOpen=false;closeModal();saveSess();render()},
+ roleSwitch:d=>{if(d.k==='payroll'){if(view()!=='freelancer'||!canSwitchPay(sess.fid))return;if(ui.tour!=null)tourEnd();const p=S.people[sess.fid]||{};sess.admin={name:p.name||p.email,v:2,role:'payroll',via:sess.fid};sess.mode='admin';ui.atab='agents';closeModal();saveSess();render();toast('Switched to payroll access')}
+  else if(sess.admin&&sess.admin.via){delete sess.admin;sess.mode='freelancer';ui.bellOpen=false;closeModal();saveSess();render();toast('Switched to your freelancer account')}},
+ signout:()=>{if(ui.tour!=null)tourEnd();if(sess.admin&&sess.admin.via){delete sess.admin;delete sess.fid}ui.loginMode='signin';ui.resetSent=false;ui.pending=null;const v=view();if(v==='admin'){delete sess.admin;ui.adminLogin=false}else if(v==='client')delete sess.cid;else delete sess.fid;sess.mode='';ui.ts=null;ui.availOpen=false;closeModal();saveSess();render()},
  tab:d=>{if(view()==='admin'){ui.atab=d.k;if(d.k==='reports'&&ui.rp){const cut=addD(wkStart(today()),-7);for(const w of Object.keys(ui.rp.cache))if(w>=cut)delete ui.rp.cache[w];ui.rp.err=''}}else ui.ftab=d.k;ui.confirm='';render()},
  obNext:()=>{ui.mselOpen='';document.querySelectorAll('[data-tag]').forEach(i=>{if(i.value.trim()){addTag(i.dataset.tag,i.value);i.value=''}});const err=obValidate();if(err){$('#obErr').textContent=err;return}ui.step++;if(ui.step>=STEPS.length){ui.ob.vocaroo=String(ui.ob.vocaroo||'').trim();ui.ob.summary=makeSummary(ui.ob);ui.ob.headline=makeHead(ui.ob)}renderOnboard();scrollTo(0,0)},
  pickPhoto:()=>{$('#photoIn')?.click()},
