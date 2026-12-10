@@ -82,6 +82,8 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 .vp,.slip .meta .vp{font-style:normal;color:#fff!important;text-transform:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#1d4ed8;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px #fff;font:800 9.5px/1 Inter,system-ui,sans-serif;letter-spacing:.02em;vertical-align:middle;margin-inline-start:6px;flex:0 0 auto}
 .range{accent-color:#14b8a6;height:28px;min-width:0;cursor:pointer;margin:0}.range.unset{opacity:.45}.ticks{position:relative;height:18px;margin-top:2px}.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}.hval{min-width:76px;text-align:center;font-weight:800;font-size:18px;padding:6px 10px;border-radius:10px;background:rgba(20,184,166,.12);color:var(--ink)}.hval.unset{font-weight:600;font-size:14px;color:var(--mute);background:transparent;border:1px dashed var(--line)}
 .notice.warn{background:#fff7e6;border-color:#f59e0b;color:#5b3a00}.notice.warn b{color:#92400e}@media (prefers-color-scheme:dark){.notice.warn{background:#3a2a0a;border-color:#b7791f;color:#fde9c4}.notice.warn b{color:#fbbf24}}
+.badge.bad{background:rgba(196,43,28,.12);color:#c42b1c;border-color:rgba(196,43,28,.35)}
+@keyframes flashrow{from{background:rgba(20,184,166,.28)}to{background:transparent}}tr.flash td{animation:flashrow 1.6s ease-out}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .stat{background:var(--panel);border-radius:12px;padding:14px 16px}.stat span{display:block;font-size:13px;color:var(--mute)}.stat b{font:800 24px Montserrat}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
@@ -492,11 +494,70 @@ function agentsHTML(){const q=ui.q.trim().toLowerCase();let fs=people('freelance
  ${ui.agSub==='all'?(all.length?`<div>${all.map(p=>{const av=p.availability;const n=nAct(p.id);const st=!av?'<span class="badge">No availability sent</span>':av.unavailable?`<span class="badge warn">Not available${av.backOn?` · back ${esc(fmtDY(av.backOn))}`:''}</span>`:`<span class="badge ok">Available · ${hrs(av.hours)} max / week</span>`;
   return`<div class="agent" style="grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) auto"><div class="agn">${avatarHTML(p,'sm')}<div class="row" style="gap:6px"><button class="btn link" style="padding:0;font-weight:700;font-size:16px;text-align:left;min-height:0" data-act="openAgent" data-id="${p.id}">${esc(p.name)}</button>${p.status==='inactive'?'<span class="badge">Inactive</span>':''}${p.isManager?'<span class="badge acc">Manager</span>':''}</div><p class="small mute">${esc(p.headline||'')}</p></div><div>${st}<p class="small mute">${n?`${n} active contract${n===1?'':'s'}`:'No active contracts'}${av?` · updated ${ago(av.submittedAt)}`:''}</p></div><button class="btn sm ghost" data-act="openAgent" data-id="${p.id}">Profile</button></div>`}).join('')}</div>`:`<div class="empty">${fs.length?'No agents match your search.':'No freelancers have signed up yet.'}</div>`):''}
  ${(ui.agSub||'available')==='available'&&none.length?`<div><p class="small mute">Haven't submitted availability: ${none.map(p=>`<button class="btn sm link" style="padding:0 4px" data-act="openAgent" data-id="${p.id}">${esc(p.name)}</button>`).join(' ')}</p></div>`:''}`}
+// ---- Compare the week's timesheets with an Upwork "Weekly summary" CSV (Date from, Date to, Talent, Hours).
+// Read in the browser only; nothing from the file is stored except manual name links (settings/csvMap).
+function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+ else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
+ if(f!==''||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>String(v).trim()!==''))}
+const normName=s=>String(s||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+const toISO=v=>{v=String(v||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(v))return v;const d=new Date(v);return isNaN(d)?'':ds(d)};
+async function loadCmp(file){let txt='';try{txt=(await file.text()).replace(/^﻿/,'')}catch(e){return toast('Could not read that file.')}
+ const rows=parseCSV(txt);if(!rows.length)return toast('That file is empty.');
+ const h=rows[0].map(normName);let iN=h.indexOf('talent'),iH=h.indexOf('hours');const iF0=h.indexOf('date from'),iT0=h.indexOf('date to');
+ const head=iN>=0||iH>=0||!isFinite(parseFloat(rows[0][3]));if(iN<0)iN=2;if(iH<0)iH=3;const iF=iF0<0?0:iF0,iT=iT0<0?1:iT0;
+ const ag={};let from='',to='',blank=0,bad=0;
+ for(const r of head?rows.slice(1):rows){const raw=String(r[iN]||'').trim();if(!raw)continue;const m=raw.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+  const name=(m?m[1]:raw).replace(/\s+/g,' ').trim(),uid=m?m[2].trim():'';const hv=String(r[iH]??'').trim();let hours=0;
+  if(hv==='')blank++;else{hours=parseFloat(hv.replace(',','.'));if(!isFinite(hours)){bad++;hours=0}}
+  const key=uid?'id:'+uid.toLowerCase():'nm:'+normName(name);const x=ag[key]=ag[key]||{key,name,uid,hours:0,rows:0};x.hours+=hours;x.rows++;
+  if(!from)from=toISO(r[iF]);if(!to)to=toISO(r[iT])}
+ if(!Object.keys(ag).length)return toast('No agent names found in column C of that file.');
+ let map={};try{const g=await db.doc('settings/csvMap').get();if(g.exists)map=g.data().map||{}}catch(e){}
+ ui.cmp={file:file.name,from,to,rows:Object.values(ag),map,blank,bad,only:false};
+ if(from&&wkStart(from)!==ui.aweek){ui.aweek=wkStart(from);toast(`Showing the week of ${fmtDY(ui.aweek)} to match the CSV.`)}
+ render();setTimeout(()=>$('#cmpPanel')?.scrollIntoView({block:'start',behavior:'smooth'}),50)}
+function cmpMatch(r,fs,map){if(map[r.key]&&S.people[map[r.key]])return{pid:map[r.key],how:'linked'};const n=normName(r.name);
+ let c=fs.filter(p=>normName(p.name)===n);if(c.length===1)return{pid:c[0].id,how:'name'};const tk=n.split(' ');
+ c=fs.filter(p=>{const pt=normName(p.name).split(' ');const[a,b]=pt.length<=tk.length?[pt,tk]:[tk,pt];return a.length>=2&&a.every(x=>b.includes(x))});
+ return c.length===1?{pid:c[0].id,how:'close'}:null}
+const CMP_TOL=0.1;
+function cmpRows(){const c=ui.cmp,w=ui.aweek,fs=people('freelancer');const ph={};
+ entries().filter(e=>inWeek(e,w)&&ckey(e.client)!==ckey(MGR_CLIENT)).forEach(e=>{ph[e.pid]=(ph[e.pid]||0)+(+e.hours||0)});
+ const by={},out=[];for(const r of c.rows){const m=cmpMatch(r,fs,c.map);if(!m){out.push({st:'unmatched',r,d:Infinity});continue}
+  const x=by[m.pid]=by[m.pid]||{pid:m.pid,csv:0,names:[],how:m.how};x.csv+=r.hours;x.names.push(r.name+(r.uid?` (${r.uid})`:''))}
+ for(const x of Object.values(by)){const pt=r2(ph[x.pid]||0),cv=r2(x.csv),d=r2(pt-cv);
+  out.push({...x,portal:pt,csv:cv,diff:d,st:!pt&&cv>0?'noportal':Math.abs(d)<=CMP_TOL?'match':d>0?'higher':'lower',d:Math.abs(d)})}
+ for(const pid of Object.keys(ph))if(!by[pid])out.push({pid,portal:r2(ph[pid]),csv:null,st:'nocsv',d:r2(ph[pid])});
+ return out.sort((a,b)=>((b.st==='unmatched')-(a.st==='unmatched'))||((a.st==='unmatched'?0:b.d-a.d))||nmOf(a).localeCompare(nmOf(b)))}
+const nmOf=x=>x.r?x.r.name:(S.people[x.pid]?.name||'');
+const CMP_ST={match:['ok','✓ Match'],higher:['warn','Portal higher'],lower:['warn','Portal lower'],noportal:['bad','Not in portal'],nocsv:['','Not in Upwork CSV'],unmatched:['','Name not matched']};
+function cmpHTML(){const c=ui.cmp;if(!c)return'';const w=ui.aweek;const rows=cmpRows();const n=k=>rows.filter(x=>x.st===k).length;
+ const wk=c.from?wkStart(c.from):'';const off=wk&&wk!==w;const odd=c.from&&c.to&&(c.from!==wk||c.to!==addD(c.from,6));
+ const list=c.only?rows.filter(x=>x.st!=='match'):rows;const fs=people('freelancer').slice().sort((a,b)=>a.name.localeCompare(b.name));
+ const sv=(v)=>v==null?'<span class="mute">–</span>':hrs(v);
+ return`<section class="card soft" id="cmpPanel" style="margin:14px 0"><div class="row sp"><div><h3 style="margin:0">Upwork comparison</h3><p class="small mute" style="margin:2px 0 0">${esc(c.file)}${c.from?` · ${esc(fmtD(c.from))} – ${esc(fmtDY(c.to||addD(c.from,6)))}`:''} · Upwork hours vs. hours submitted in the portal (${MGR_CLIENT} manager time not included). Differences of ${CMP_TOL*60|0} minutes or less count as a match.</p></div>
+ <span class="row" style="gap:8px"><button class="btn ghost sm" data-act="cmpCsv">Download results</button><button class="btn link sm" data-act="cmpClose">Close</button></span></div>
+ ${off?`<div class="notice warn small" role="status" style="margin-top:10px"><div>This CSV is for the week of <b>${esc(fmtDY(wk))}</b>, but you're viewing the week of <b>${esc(fmtDY(w))}</b>. <button class="btn link" data-act="cmpWeek">Go to the CSV's week</button></div></div>`:''}
+ ${odd?`<p class="small mute">Note: the CSV covers ${esc(fmtD(c.from))} – ${esc(fmtDY(c.to))}, which isn't a Monday–Sunday week. Portal hours are for Monday–Sunday.</p>`:''}
+ <div class="row" style="gap:8px;margin:12px 0 4px;flex-wrap:wrap">${[['match','ok'],['higher','warn'],['lower','warn'],['noportal','bad'],['nocsv',''],['unmatched','']].filter(([k])=>n(k)).map(([k,cl])=>`<span class="badge ${cl}">${n(k)} ${CMP_CHIP[k]}</span>`).join('')}
+ <label class="row small" style="gap:6px;margin-left:auto;flex-wrap:nowrap"><input type="checkbox" id="cmpOnly"${c.only?' checked':''}> Show differences only</label></div>
+ ${c.blank?`<p class="small mute" style="margin:4px 0">${c.blank} row${c.blank===1?'':'s'} in the CSV had no hours and ${c.blank===1?'was':'were'} counted as 0.</p>`:''}
+ <div class="scroll"><table class="stack"><thead><tr><th>Agent</th><th class="n">Upwork hours</th><th class="n">Portal hours</th><th class="n">Difference<br><span class="small mute">portal − Upwork</span></th><th>Status</th></tr></thead><tbody>
+ ${list.map(x=>{const[cl,lb]=CMP_ST[x.st];if(x.st==='unmatched')return`<tr><td data-l="Agent"><b>${esc(x.r.name)}</b>${x.r.uid?` <span class="small mute">(${esc(x.r.uid)})</span>`:''}<div style="margin-top:6px"><select data-cmp-link="${esc(x.r.key)}" style="width:auto;max-width:100%" aria-label="Link ${esc(x.r.name)} to an agent"><option value="">Link to an agent…</option>${fs.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div></td><td class="n" data-l="Upwork hours">${sv(r2(x.r.hours))}</td><td class="n" data-l="Portal hours"><span class="mute">?</span></td><td class="n" data-l="Difference"><span class="mute">–</span></td><td data-l="Status"><span class="badge">${lb}</span></td></tr>`;
+  const p=S.people[x.pid]||{};const df=x.diff==null||x.st==='nocsv'||x.st==='noportal'?'<span class="mute">–</span>':x.st==='match'?'0':`<b style="color:${x.diff>0?'#b45309':'#c42b1c'}">${x.diff>0?'+':'−'}${hrs(Math.abs(x.diff))}</b>`;
+  return`<tr><td data-l="Agent"><button class="btn link" style="padding:0;min-height:0;font-weight:700;text-align:left" data-act="cmpOpen" data-id="${esc(x.pid)}">${esc(p.name||'Agent')}</button>${vpTag(x.pid)}${x.how==='close'||x.how==='linked'?`<div class="small mute">Upwork: ${esc((x.names||[]).join(', '))}</div>`:''}</td>
+  <td class="n" data-l="Upwork hours">${sv(x.csv)}</td><td class="n" data-l="Portal hours">${sv(x.portal)}</td><td class="n" data-l="Difference">${df}</td><td data-l="Status"><span class="badge ${cl}">${lb}</span></td></tr>`}).join('')||`<tr><td colspan="5" class="mute">Everything matches.</td></tr>`}</tbody></table></div></section>`}
+function cmpRepaint(focusSel){const el=$('#atList');if(!el)return;const y=scrollY;el.innerHTML=adminTsHTML();scrollTo(0,y);if(focusSel)$(focusSel)?.focus()}
+const CMP_CHIP={match:'match',higher:'portal higher',lower:'portal lower',noportal:'not in portal',nocsv:'not in Upwork CSV',unmatched:'name not matched'};
+function cmpDownload(){const rows=cmpRows();const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+ const lines=[['Agent','Upwork name','Upwork hours','Portal hours','Difference (portal - Upwork)','Status'].map(q).join(',')].concat(rows.map(x=>x.st==='unmatched'?[x.r.name,x.r.name+(x.r.uid?` (${x.r.uid})`:''),r2(x.r.hours),'','',CMP_ST[x.st][1]].map(q).join(','):[S.people[x.pid]?.name||'',(x.names||[]).join('; '),x.csv??'',x.portal??'',x.st==='nocsv'||x.st==='noportal'?'':x.diff,CMP_ST[x.st][1].replace('✓ ','')].map(q).join(',')));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=`upwork-comparison-${ui.aweek}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function adminTsHTML(){const w=ui.aweek;const es=entries().filter(e=>inWeek(e,w));const fs=people('freelancer');const by={};es.forEach(e=>(by[e.pid]=by[e.pid]||[]).push(e));
  const ids=Object.keys(by).sort((a,b)=>(S.people[a]?.name||'').localeCompare(S.people[b]?.name||''));const tot=es.reduce((s,e)=>s+(+e.hours||0),0);
  const missing=fs.filter(p=>!by[p.id]&&p.status!=='inactive');
- return`<section class="card"><div class="row sp"><div><h2>Weekly timesheets</h2><p class="mute small">Click an agent to see each submission, then click a submission to open it.</p></div>${wkNav('aweek')}</div>
+ return`<section class="card"><div class="row sp"><div><h2>Weekly timesheets</h2><p class="mute small">Click an agent to see each submission, then click a submission to open it.</p></div><div class="row" style="gap:10px"><button class="btn ghost sm" data-act="cmpPick">Compare with Upwork CSV</button><input type="file" id="cmpFile" accept=".csv,text/csv" hidden>${wkNav('aweek')}</div></div>
  <div class="stats"><div class="stat"><span>Agents who submitted</span><b>${ids.length}</b></div><div class="stat"><span>Total hours</span><b>${hrs(tot)}</b></div><div class="stat"><span>Entries</span><b>${es.length}</b></div></div>
+ ${cmpHTML()}
  ${ids.length?`<div class="scroll"><table><thead><tr><th>Agent</th>${DAYS.map((d,i)=>`<th class="n">${d}<br><span class="small">${pd(addD(w,i)).getDate()}</span></th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
  ${ids.map(id=>{const xs=by[id];const day=i=>xs.filter(e=>e.date===addD(w,i)).reduce((s,e)=>s+(+e.hours||0),0);const open=ui.expanded[id];
  return`<tr class="click" data-act="expand" data-id="${id}"><td><b style="display:inline-flex;align-items:center">${open?'▾':'▸'}&nbsp;${esc(S.people[id]?.name||xs[0].pname)}${vpTag(id)}</b><br><span class="small mute">${esc(byClient(xs).map(c=>c.client).join(', '))}</span></td>${DAYS.map((d,i)=>{const h=day(i);return`<td class="n">${h?r2(h):'<span class="mute">–</span>'}</td>`}).join('')}<td class="n"><b>${hrs(xs.reduce((s,e)=>s+(+e.hours||0),0))}</b></td></tr>
@@ -691,6 +752,8 @@ const ACT={
  confirm:d=>{ui.confirm=d.k;renderData();paintAeAct()},unconfirm:()=>{ui.confirm='';renderData();paintAeAct()},
  tsDel:async d=>{ui.confirm='';if(await W(()=>col('timesheets').doc(d.id).delete(),'Entry removed')&&ui.ts&&ui.ts.editId===d.id){ui.ts=null;renderTsForm()}renderData()},
  wk:d=>{ui[d.k]=+d.d===0?wk0:addD(ui[d.k],+d.d);ui.confirm='';sync();renderData()},
+ cmpPick:()=>{const i=$('#cmpFile');if(i){i.value='';i.click()}},cmpClose:()=>{ui.cmp=null;renderData()},cmpCsv:()=>cmpDownload(),cmpWeek:()=>{if(ui.cmp&&ui.cmp.from){ui.aweek=wkStart(ui.cmp.from);render()}},
+ cmpOpen:d=>{ui.expanded[d.id]=true;renderData();setTimeout(()=>{const r=document.querySelector(`#atList tr[data-act=expand][data-id="${CSS.escape(d.id)}"]`);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1600)}},50)},
  expand:d=>{ui.expanded[d.id]=!ui.expanded[d.id];renderData()},
  openEntry:d=>{ui.confirm='';openModal({type:'entry',id:d.id,title:'Timesheet submission'})},
  aeSave:async d=>{const e=S.timesheets[d.id];const x={...e,client:$('#eClient').value.trim(),date:$('#eDate').value,timeIn:$('#eIn').value,timeOut:$('#eOut').value,breakMin:+$('#eBrk').value||0,updatedAt:Date.now()};x.hours=tsHours(x);x.wk=wkStart(x.date);x.pw=x.pid+'|'+x.wk;
@@ -1004,6 +1067,10 @@ function discordHTML(){const h=ui.hookDraft||{};const fld=(k,l,what)=>`<div clas
 function paintAgents(){const el=$('#agList');if(el)el.innerHTML=agentsHTML()}
 document.addEventListener('input',onField);
 document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='cmpFile'&&t.files&&t.files[0]){loadCmp(t.files[0]);return}
+ if(t.id==='cmpOnly'&&ui.cmp){ui.cmp.only=t.checked;cmpRepaint('#cmpOnly');return}
+ if(t.dataset&&t.dataset.cmpLink!=null&&ui.cmp&&t.value){const k=t.dataset.cmpLink;ui.cmp.map={...ui.cmp.map,[k]:t.value};cmpRepaint();
+  W(()=>db.doc('settings/csvMap').set({map:ui.cmp.map,updatedAt:Date.now()}),`Linked to ${S.people[t.value]?.name||'agent'}. This will be remembered for future CSVs.`);return}
  if(t.dataset.ob||t.dataset.av||t.dataset.ts||t.dataset.pe||t.dataset.ms!==undefined){onField(e);return}
  if(t.id==='photoIn'&&t.files&&t.files[0]){const f=t.files[0];t.value='';t.blur();uploadPhoto(f);return}
  if(t.id==='psSort'){ui.psSort=t.value;renderData()}if(t.id==='ctSort'){ui.ctSort=t.value;paint('ctList',contractsHTML())}if(t.id==='agSort'){ui.sort=t.value;paintAgents()}if(t.id==='rpN'){ui.rpN=t.value;renderData()}if(t.id==='agInact'){ui.inactive=t.checked;paintAgents()}
