@@ -91,6 +91,11 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 @media(max-width:600px){.rswitch button{padding:6px 9px;font-size:12px}}
 .top .bell .ico{display:none}
 @media(max-width:480px){.top .bell .lbl{display:none}.top .bell .ico{display:inline}.top .hdisc{display:none}.top .who{gap:5px}.rswitch button{padding:6px 8px}}
+.ahgrid{width:100%;border-collapse:collapse}.ahgrid th{text-align:center;font-size:13px;padding:4px 2px}.ahgrid td{padding:4px 3px;text-align:center;vertical-align:top}
+.ahgrid td::before{display:none}
+@media(max-width:600px){.ahgrid thead{display:none}.ahgrid tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ahgrid td{padding:0;text-align:left}
+ .ahgrid td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute);margin-bottom:3px;white-space:nowrap}.ahgrid .ahtot{display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:9px}}
+.ahin{width:100%;min-width:52px;text-align:center;padding:8px 4px}.ahin.changed{border-color:#14b8a6;box-shadow:0 0 0 2px rgba(20,184,166,.25);font-weight:700}
 .btn.bulge{border:1px solid #9be3c4;border-radius:999px;padding:8px 18px;color:#0b5d3f;font-weight:700;background:linear-gradient(180deg,#e9fbf2 0%,#c9f2de 55%,#b3ebd0 100%);
  box-shadow:inset 0 2px 0 rgba(255,255,255,.85),inset 0 -3px 6px rgba(16,122,84,.14),0 4px 10px rgba(16,122,84,.18),0 1px 2px rgba(16,122,84,.2);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
 .btn.bulge:hover{transform:translateY(-1px);filter:brightness(1.03);box-shadow:inset 0 2px 0 rgba(255,255,255,.9),inset 0 -3px 6px rgba(16,122,84,.16),0 7px 16px rgba(16,122,84,.24),0 2px 3px rgba(16,122,84,.2)}
@@ -476,7 +481,7 @@ function renderTsForm(){const el=$('#tsForm');if(!el)return;if(!ui.ts)ui.ts={dat
  ${t.editId?`<button class="btn ghost" data-act="tsCancel">Cancel</button>`:''}<button class="btn acc" data-act="tsSubmit">${t.editId?'Save changes':'Submit timesheet'}</button></div></div></section>`}
 function entryRows(es,mine){return es.sort((a,b)=>(a.date+a.timeIn).localeCompare(b.date+b.timeIn)).map(e=>{const c=ui.confirm==='ts:'+e.id;
  return`<tr${mine?'':` class="click" data-act="openEntry" data-id="${e.id}"`}><td class="nowrap">${fmtD(e.date)}</td>${mine?'':`<td>${esc(e.pname)}</td>`}<td>${esc(e.client)}</td><td class="nowrap">${fmtT(e.timeIn)}</td><td class="nowrap">${fmtT(e.timeOut)}</td><td class="n">${+e.breakMin||0} min</td><td class="n"><b>${hrs(e.hours)}</b></td>
- ${mine?`<td class="n">${c?`<span class="small">Remove?</span><button class="btn sm link danger" data-act="tsDel" data-id="${e.id}">Yes</button><button class="btn sm link" data-act="unconfirm">No</button>`:`<button class="btn sm link" data-act="tsEdit" data-id="${e.id}">Edit</button><button class="btn sm link danger" data-act="confirm" data-k="ts:${e.id}">Remove</button>`}</td>`:''}</tr>`}).join('')}
+ ${mine?`<td class="n">${e.manual?'<span class="small mute">Added by admin</span>':c?`<span class="small">Remove?</span><button class="btn sm link danger" data-act="tsDel" data-id="${e.id}">Yes</button><button class="btn sm link" data-act="unconfirm">No</button>`:`<button class="btn sm link" data-act="tsEdit" data-id="${e.id}">Edit</button><button class="btn sm link danger" data-act="confirm" data-k="ts:${e.id}">Remove</button>`}</td>`:''}</tr>`}).join('')}
 function byClient(es){const m={};es.forEach(e=>{const k=ckey(e.client);(m[k]=m[k]||{client:e.client,hours:0}).hours+=+e.hours||0});return Object.values(m).sort((a,b)=>b.hours-a.hours)}
 function fTsListHTML(){const es=entries().filter(e=>e.pid===sess.fid&&inWeek(e,ui.fweek));const tot=es.reduce((s,e)=>s+(+e.hours||0),0);
  const me=S.people[sess.fid]||{};const o=otOf(sess.fid,ui.fweek,es);const otN=(me.isManager||o.h>0)?`<div class="notice small" role="status"><div><b>${MGR_CLIENT}: ${hrs(o.h)} of ${hrs(OT_CAP)} this week.</b> ${!o.over?`Manager time is paid up to ${OT_CAP} hours a week. Going 1 hour or more over is overtime and needs payroll approval.`:!o.isOT?`You're ${hrs(o.over)} over. Less than 1 hour over is paid as ${hrs(OT_CAP)}.`:o.pending?`${hrs(r2(o.over-o.approved))} of overtime is waiting for payroll approval. Until then, ${hrs(o.paid)} is paid.`:o.declined?`Payroll declined ${hrs(r2(o.over-o.approved))} of overtime, so ${hrs(o.paid)} is paid.`:`Payroll approved ${hrs(o.over)} of overtime, so all ${hrs(o.h)} is paid.`}</div></div>`:'';
@@ -578,7 +583,7 @@ function cmpHTML(){const c=ui.cmp;if(!c)return'';const w=ui.aweek;const rows=cmp
   const ef=cmpEff(x),ed=ef!==x.st;const[ecl,elb]=CMP_ST[ef];
   const stCell=`<div class="row" style="gap:6px;flex-wrap:nowrap"><span class="badge ${ecl}">${elb}</span><select class="stsel" data-cmp-st="${esc(x.pid)}" aria-label="Change status for ${esc(p.name||'agent')}" title="Change status"><option value="">Edit</option>${['match','higher','lower','noportal','nocsv'].map(k=>`<option value="${k}"${ed&&ef===k?' selected':''}>${CMP_ST[k][1].replace('✓ ','')}</option>`).join('')}${ed?'<option value="__reset">Reset to automatic</option>':''}</select></div>${ed?`<div class="small mute">Edited · was ${esc(CMP_ST[x.st][1].replace('✓ ',''))}</div>`:''}`;
   return`<tr><td data-l="Agent"><button class="btn link" style="padding:0;min-height:0;font-weight:700;text-align:left" data-act="cmpOpen" data-id="${esc(x.pid)}">${esc(p.name||'Agent')}</button>${vpTag(x.pid)}${x.how==='close'||x.how==='linked'?`<div class="small mute">Upwork: ${esc((x.names||[]).join(', '))}</div>`:''}</td>
-  <td class="n" data-l="Upwork hours">${sv(x.csv)}</td><td class="n" data-l="Portal hours">${sv(x.portal)}</td><td class="n" data-l="Difference">${df}</td><td data-l="Status">${stCell}</td></tr>`}).join('')||`<tr><td colspan="5" class="mute">Everything matches.</td></tr>`}</tbody></table></div></section>`}
+  <td class="n" data-l="Upwork hours">${sv(x.csv)}</td><td class="n" data-l="Portal hours">${sv(x.portal)}</td><td class="n" data-l="Difference">${df}</td><td data-l="Status">${stCell}${(ef==='noportal'||ef==='lower')&&addHOk(w)?`<button class="btn link sm" style="padding:0;min-height:0;margin-top:4px" data-act="addH" data-id="${esc(x.pid)}">+ Add hours</button>`:''}</td></tr>`}).join('')||`<tr><td colspan="5" class="mute">Everything matches.</td></tr>`}</tbody></table></div></section>`}
 const cmpKey=x=>x.r?x.r.key:x.pid;
 const cmpEff=x=>{const o=ui.cmp&&ui.cmp.over&&ui.cmp.over[cmpKey(x)];return o&&CMP_ST[o]?o:x.st};
 const CMP_ORDER=['unmatched','noportal','lower','higher','nocsv','match'];
@@ -591,10 +596,44 @@ const CMP_CHIP={match:'match',higher:'portal higher',lower:'portal lower',noport
 function cmpDownload(){const rows=cmpSorted();const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
  const lines=[['Agent','Upwork name','Upwork hours','Portal hours','Difference (portal - Upwork)','Status'].map(q).join(',')].concat(rows.map(x=>x.st==='unmatched'?[x.r.name,x.r.name+(x.r.uid?` (${x.r.uid})`:''),r2(x.r.hours),'','',CMP_ST[x.st][1]].map(q).join(','):[S.people[x.pid]?.name||'',(x.names||[]).join('; '),x.csv??'',x.portal??'',x.st==='nocsv'||x.st==='noportal'?'':x.diff,CMP_ST[cmpEff(x)][1].replace('✓ ','')+(cmpEff(x)!==x.st?' (edited)':'')].map(q).join(',')));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=`upwork-comparison-${ui.aweek}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+// ---- Add / edit an agent's hours for a week (admin and payroll). Current week and up to 2 weeks back.
+// Each changed day replaces that agent+client's entries for the day with one hours-only entry (manual:true).
+const addHMin=()=>addD(wkStart(today()),-14),addHOk=w=>w>=addHMin()&&w<=wkStart(today());
+function addHClients(pid,w){const set=new Map();const add=c=>{if(c&&!set.has(ckey(c)))set.set(ckey(c),c)};
+ Object.values(S.contracts||{}).filter(c=>c.pid===pid&&ctActiveIn(c,w)).sort((a,b)=>a.client.localeCompare(b.client)).forEach(c=>add(c.client));
+ entries().filter(e=>e.pid===pid&&inWeek(e,w)).forEach(e=>add(e.client));if(S.people[pid]?.isManager)add(MGR_CLIENT);return[...set.values()]}
+function addHCur(pid,client,w){const o={};for(let i=0;i<7;i++)o[addD(w,i)]=0;if(!pid||!client)return o;
+ entries().filter(e=>e.pid===pid&&inWeek(e,w)&&ckey(e.client)===ckey(client)).forEach(e=>{o[e.date]=r2((o[e.date]||0)+(+e.hours||0))});return o}
+function addHHTML(){const a=ui.addH;const w=ui.aweek;const fs=people('freelancer').filter(p=>p.status!=='inactive'||p.id===a.pid).sort((x,y)=>x.name.localeCompare(y.name));
+ const cl=a.pid?addHClients(a.pid,w):[];if(a.pid&&!a.client&&cl.length)a.client=cl[0];const cur=addHCur(a.pid,a.client,w);a.cur=cur;
+ const v=d=>a.vals&&a.vals[d]!=null?a.vals[d]:(cur[d]?String(cur[d]):'');const days=[...Array(7)].map((_,i)=>addD(w,i));
+ const tot=r2(days.reduce((t,d)=>t+(parseFloat(v(d))||0),0));const prevOk=addHOk(addD(w,-7)),nextOk=addHOk(addD(w,7));
+ return`<div class="stackf" id="addHForm"><div class="row sp"><b>Week of ${esc(fmtD(w))} – ${esc(fmtDY(addD(w,6)))}</b><span class="row" style="gap:6px"><button class="btn sm ghost" data-act="addHWk" data-k="-7"${prevOk?'':' disabled'} aria-label="Previous week">◀</button><button class="btn sm ghost" data-act="addHWk" data-k="7"${nextOk?'':' disabled'} aria-label="Next week">▶</button></span></div>
+ <p class="small mute" style="margin:-6px 0 0">You can add or edit hours for this week and up to 2 weeks back.</p>
+ <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"><label class="f"><span class="req">Agent</span><select id="ahAgent"><option value="">Choose an agent…</option>${fs.map(p=>`<option value="${esc(p.id)}"${a.pid===p.id?' selected':''}>${esc(p.name)}${p.status==='inactive'?' (inactive)':''}</option>`).join('')}</select></label>
+ <label class="f"><span class="req">Client</span><input id="ahClient" list="ahClients" autocomplete="off" value="${esc(a.client||'')}" placeholder="${a.pid?(cl.length?'Choose or type a client':'No active contract: type the client'):'Choose an agent first'}"${a.pid?'':' disabled'}><datalist id="ahClients">${cl.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label></div>
+ ${a.pid?`<div class="scroll"><table class="ahgrid"><thead><tr>${days.map(d=>`<th>${esc(fmtD(d).split(',')[0])}<br><span class="small mute">${esc(fmtD(d).split(', ')[1]||'')}</span></th>`).join('')}<th>Total</th></tr></thead><tbody><tr>
+ ${days.map(d=>{const ch=a.vals&&a.vals[d]!=null&&(parseFloat(a.vals[d])||0)!==(cur[d]||0);return`<td data-l="${esc(fmtD(d).replace(',',''))}"><input class="ahin${ch?' changed':''}" data-ahd="${d}" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="${esc(v(d))}" placeholder="0" aria-label="Hours on ${esc(fmtD(d))}"${a.client?'':' disabled'}>${ch?`<div class="small mute">was ${hrs(cur[d]||0)}</div>`:''}</td>`}).join('')}<td class="n ahtot" data-l="Total"><b id="ahTot">${hrs(tot)}</b></td></tr></tbody></table></div>
+ <p class="small mute" style="margin:0">Hours in decimals (7.5 = 7 h 30 min). Boxes start with what's already logged for this client. Change a day to replace it; clear it or enter 0 to remove that day's hours. Unchanged days are left as they are.</p>
+ <label class="f"><span>Note (optional)</span><input id="ahNote" value="${esc(a.note||'')}" placeholder="e.g. Added from Upwork report"></label>`:''}
+ <p class="small" id="ahErr" role="alert" style="color:#c42b1c;margin:0"></p>
+ <div class="row" style="justify-content:flex-end"><button class="btn link" data-act="closeModal">Cancel</button><button class="btn acc" data-act="addHSave"${a.pid?'':' disabled'}>Save hours</button></div></div>`}
+function addHPaint(focus){if(!ui.modal||ui.modal.type!=='addHours')return;const f=document.activeElement&&document.activeElement.id;paint('modalBody',modalBody());const id=focus||f;const el=id?document.getElementById(id):null;if(el&&el.focus)el.focus()}
+async function addHSave(){const a=ui.addH,w=ui.aweek,err=$('#ahErr');const fail=m=>{err.textContent=m};if(!addHOk(w))return fail('You can only add hours for this week and up to 2 weeks back.');
+ const p=S.people[a.pid];if(!p)return fail('Choose an agent.');const client=String(($('#ahClient')||{}).value||a.client||'').trim();if(!client)return fail('Choose or type the client.');a.client=client;
+ const cur=addHCur(a.pid,client,w);const days=[...Array(7)].map((_,i)=>addD(w,i));const ch=[];
+ for(const d of days){const raw=a.vals&&a.vals[d]!=null?String(a.vals[d]).trim():null;if(raw==null)continue;const h=raw===''?0:parseFloat(raw);if(!isFinite(h)||h<0||h>24)return fail(`Hours on ${fmtD(d)} must be between 0 and 24.`);if(r2(h)!==(cur[d]||0))ch.push([d,r2(h)])}
+ if(!ch.length)return fail('Nothing changed. Edit at least one day.');ui.busy=true;const now=Date.now(),by=sess.admin&&sess.admin.name||'admin',note=String(($('#ahNote')||{}).value||'').trim();
+ const old=entries().filter(e=>e.pid===a.pid&&inWeek(e,w)&&ckey(e.client)===ckey(client));let ok=true;
+ for(const[d,h]of ch){for(const e of old.filter(e=>e.date===d))ok=ok&&await W(()=>col('timesheets').doc(e.id).delete());
+  if(h>0)ok=ok&&await W(()=>col('timesheets').add({pid:a.pid,pname:p.name,client,date:d,wk:w,pw:a.pid+'|'+w,timeIn:'',timeOut:'',breakMin:0,hours:h,manual:true,addedBy:by,note,createdAt:now,updatedAt:now}))}
+ ui.busy=false;if(!ok)return fail('Some days could not be saved. Check your connection and try again.');
+ if(ckey(client)===ckey(MGR_CLIENT))otCheck(a.pid,w);const net=r2(ch.reduce((t,[d,h])=>t+h-(cur[d]||0),0));
+ toast(`Saved ${ch.length} day${ch.length===1?'':'s'} for ${p.name} (${client}): ${net>=0?'+':'−'}${hrs(Math.abs(net))} this week`);closeModal();renderData()}
 function adminTsHTML(){const w=ui.aweek;const es=entries().filter(e=>inWeek(e,w));const fs=people('freelancer');const by={};es.forEach(e=>(by[e.pid]=by[e.pid]||[]).push(e));
  const ids=Object.keys(by).sort((a,b)=>(S.people[a]?.name||'').localeCompare(S.people[b]?.name||''));const tot=es.reduce((s,e)=>s+(+e.hours||0),0);
  const missing=noHoursAgents(w,es);
- return`<section class="card"><div class="row sp"><div><h2>Weekly timesheets</h2><p class="mute small">Click an agent to see each submission, then click a submission to open it.</p></div><div class="row" style="gap:10px"><button class="btn sm bulge" data-act="cmpPick">Compare with Upwork CSV</button><input type="file" id="cmpFile" accept=".csv,text/csv" hidden>${wkNav('aweek')}</div></div>
+ return`<section class="card"><div class="row sp"><div><h2>Weekly timesheets</h2><p class="mute small">Click an agent to see each submission, then click a submission to open it.</p></div><div class="row" style="gap:10px"><button class="btn sm acc" data-act="addH">+ Add hours</button><button class="btn sm bulge" data-act="cmpPick">Compare with Upwork CSV</button><input type="file" id="cmpFile" accept=".csv,text/csv" hidden>${wkNav('aweek')}</div></div>
  <div class="stats"><div class="stat"><span>Agents who submitted</span><b>${ids.length}</b></div><div class="stat"><span>Total hours</span><b>${hrs(tot)}</b></div><div class="stat"><span>Entries</span><b>${es.length}</b></div></div>
  ${cmpHTML()}
  ${ids.length?`<div class="scroll"><table><thead><tr><th>Agent</th>${DAYS.map((d,i)=>`<th class="n">${d}<br><span class="small">${pd(addD(w,i)).getDate()}</span></th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
@@ -602,7 +641,7 @@ function adminTsHTML(){const w=ui.aweek;const es=entries().filter(e=>inWeek(e,w)
  return`<tr class="click" data-act="expand" data-id="${id}"><td><b style="display:inline-flex;align-items:center">${open?'▾':'▸'}&nbsp;${esc(S.people[id]?.name||xs[0].pname)}${vpTag(id)}</b><br><span class="small mute">${esc(byClient(xs).map(c=>c.client).join(', '))}</span></td>${DAYS.map((d,i)=>{const h=day(i);return`<td class="n">${h?r2(h):'<span class="mute">–</span>'}</td>`}).join('')}<td class="n"><b>${hrs(xs.reduce((s,e)=>s+(+e.hours||0),0))}</b></td></tr>
  ${open?`<tr class="sub"><td colspan="9"><table class="stack"><thead><tr><th>Date</th><th>Agent</th><th>Client</th><th>Time in</th><th>Time out</th><th class="n">Breaks</th><th class="n">Hours</th></tr></thead><tbody>${entryRows(xs,false)}</tbody></table></td></tr>`:''}`}).join('')}
  </tbody></table></div>`:`<div class="empty">No timesheets submitted for this week.</div>`}
- ${missing.length?`<p class="small mute">No hours logged this week (agents with an active contract): ${missing.map(p=>esc(p.name)).join(', ')}</p>`:''}</section>`}
+ ${missing.length?`<p class="small mute">No hours logged this week (agents with an active contract): ${missing.map(p=>addHOk(w)?`<button class="btn link sm" style="padding:0;min-height:0" data-act="addH" data-id="${esc(p.id)}" title="Add hours for ${esc(p.name)}">${esc(p.name)}</button>`:esc(p.name)).join(', ')}</p>`:''}</section>`}
 function otPayNote(w){const ps=people('freelancer').map(p=>[p,otOf(p.id,w)]).filter(([p,o])=>o.pending);return ps.length?`<div class="notice small" role="status"><div><b>Overtime waiting for approval:</b> ${ps.map(([p,o])=>`${esc(p.name)} (${hrs(r2(o.over-o.approved))})`).join(', ')}. Until it's approved on the Managers tab, ${MGR_CLIENT} hours are paid up to ${OT_CAP} h a week. Generate payslips again after approving.</div></div>`:''}
 function adminPayHTML(){const w=ui.pweek,end=addD(w,6);const fx=+S.settings.fx||0;
  const psS=['tag','amount'].includes(ui.psSort)?ui.psSort:'name';const byN=(a,b)=>(S.people[a.pid]?.name||a.pname||'').localeCompare(S.people[b.pid]?.name||b.pname||'');
@@ -675,11 +714,12 @@ function modalBody(){const m=ui.modal;if(!m)return'';
  if(m.type==='ctnew')return ctFormHTML();
  if(m.type==='discord')return discordHTML();
  if(m.type==='pw'){const me=S.people[sess.fid]||{};return`<form class="stackf">${me.password?'<label class="f">Current password<input id="pwOld" type="password" autocomplete="current-password"></label>':'<input id="pwOld" type="hidden" value="">'}<label class="f">New password<input id="pwNew" type="password" minlength="6" autocomplete="new-password"><small>At least 6 characters.</small></label><label class="f">Confirm new password<input id="pwNew2" type="password" autocomplete="new-password"></label><p class="small" id="pwErr" role="alert" style="color:#c42b1c;margin:0"></p><div class="row sp"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button type="button" class="btn acc" data-act="savePw">Change password</button></div></form>`}
+ if(m.type==='addHours')return addHHTML();
  if(m.type==='entry'){const e=S.timesheets[m.id];if(!e)return'<p class="mute">This entry was removed.</p>';
   return`<dl class="dl" style="margin-bottom:16px"><dt>Agent</dt><dd>${esc(e.pname)}</dd><dt>Submitted</dt><dd>${e.createdAt?new Date(e.createdAt).toLocaleString('en-US'):'—'}${e.updatedAt&&e.updatedAt!==e.createdAt?` · edited ${ago(e.updatedAt)}`:''}</dd></dl>
   <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><label class="f">Client name<input id="eClient" value="${esc(e.client)}"></label><label class="f">Date<input id="eDate" type="date" value="${e.date}"></label>
-  <label class="f">Time in<input id="eIn" type="time" value="${e.timeIn}"></label><label class="f">Time out<input id="eOut" type="time" value="${e.timeOut}"></label><label class="f">Breaks (minutes)<input id="eBrk" type="number" min="0" value="${+e.breakMin||0}"></label>
-  <div class="f"><span class="small mute">Total hours</span><div class="out">${hrs(e.hours)}</div></div></div>
+  ${e.manual?`<label class="f">Hours<input id="eHrs" type="number" min="0" max="24" step="0.25" value="${+e.hours||0}"></label></div><p class="small mute">Hours added by ${esc(e.addedBy||'admin')}${e.note?` · ${esc(e.note)}`:''}.</p>`:`<label class="f">Time in<input id="eIn" type="time" value="${e.timeIn}"></label><label class="f">Time out<input id="eOut" type="time" value="${e.timeOut}"></label><label class="f">Breaks (minutes)<input id="eBrk" type="number" min="0" value="${+e.breakMin||0}"></label>
+  <div class="f"><span class="small mute">Total hours</span><div class="out">${hrs(e.hours)}</div></div></div>`}
   <div class="row sp" id="aeAct" style="margin-top:16px">${aeActHTML(m.id)}</div>`}
  if(m.type==='edit'){const p=ui.edit;const t=psTot(p);
   return`<div style="display:grid;gap:16px"><div class="row"><label class="f" style="width:200px">Exchange rate ($1 to PHP)<input type="number" step="0.0001" data-pe="fx" value="${p.fx}"></label><button class="btn sm ghost" data-act="peFxNow" style="align-self:end">Use current rate (${php(+S.settings.fx||0)})</button></div>
@@ -793,11 +833,14 @@ const ACT={
  confirm:d=>{ui.confirm=d.k;renderData();paintAeAct()},unconfirm:()=>{ui.confirm='';renderData();paintAeAct()},
  tsDel:async d=>{ui.confirm='';if(await W(()=>col('timesheets').doc(d.id).delete(),'Entry removed')&&ui.ts&&ui.ts.editId===d.id){ui.ts=null;renderTsForm()}renderData()},
  wk:d=>{ui[d.k]=+d.d===0?wk0:addD(ui[d.k],+d.d);ui.confirm='';sync();renderData()},
+ addH:d=>{let w=ui.aweek;if(!addHOk(w)){w=addD(wkStart(today()),-7);ui.aweek=w;render()}ui.addH={pid:d.id||'',client:d.client||'',vals:{}};openModal({type:'addHours',title:'Add or edit hours'});setTimeout(()=>$(d.id?'#ahClient':'#ahAgent')?.focus(),0)},
+ addHWk:d=>{const w=addD(ui.aweek,+d.k);if(!addHOk(w))return;ui.aweek=w;ui.addH.vals={};ui.addH.client='';render();addHPaint()},
+ addHSave:()=>{if(!ui.busy)addHSave()},
  cmpPick:()=>{const i=$('#cmpFile');if(i){i.value='';i.click()}},cmpClose:()=>{ui.cmp=null;renderData()},cmpCsv:()=>cmpDownload(),cmpWeek:()=>{if(ui.cmp&&ui.cmp.from){ui.aweek=wkStart(ui.cmp.from);render()}},
  cmpOpen:d=>{ui.expanded[d.id]=true;renderData();setTimeout(()=>{const r=document.querySelector(`#atList tr[data-act=expand][data-id="${CSS.escape(d.id)}"]`);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1600)}},50)},
  expand:d=>{ui.expanded[d.id]=!ui.expanded[d.id];renderData()},
  openEntry:d=>{ui.confirm='';openModal({type:'entry',id:d.id,title:'Timesheet submission'})},
- aeSave:async d=>{const e=S.timesheets[d.id];const x={...e,client:$('#eClient').value.trim(),date:$('#eDate').value,timeIn:$('#eIn').value,timeOut:$('#eOut').value,breakMin:+$('#eBrk').value||0,updatedAt:Date.now()};x.hours=tsHours(x);x.wk=wkStart(x.date);x.pw=x.pid+'|'+x.wk;
+ aeSave:async d=>{const e=S.timesheets[d.id];const x=e.manual?{...e,client:$('#eClient').value.trim(),date:$('#eDate').value,hours:r2(Math.min(24,Math.max(0,+$('#eHrs').value||0))),updatedAt:Date.now()}:{...e,client:$('#eClient').value.trim(),date:$('#eDate').value,timeIn:$('#eIn').value,timeOut:$('#eOut').value,breakMin:+$('#eBrk').value||0,updatedAt:Date.now()};if(!e.manual)x.hours=tsHours(x);x.wk=wkStart(x.date);x.pw=x.pid+'|'+x.wk;
   if(!x.client||!x.date||x.hours<=0){toast('Check the client, date and times.');return}if(await W(()=>col('timesheets').doc(d.id).set(x),'Entry saved'))closeModal()},
  aeDel:async d=>{ui.confirm='';if(await W(()=>col('timesheets').doc(d.id).delete(),'Entry deleted'))closeModal();else paintAeAct()},
  openAgent:async d=>{openModal({type:'agent',id:d.id,title:'Freelancer profile',live:1});if(db&&PH[d.id]===undefined){try{const g=await col('photos').doc(d.id).get();PH[d.id]=g.exists&&g.data().photo||''}catch(e){PH[d.id]=''}if(ui.modal&&ui.modal.id===d.id)paint('modalBody',modalBody())}},
@@ -903,7 +946,10 @@ function showSug(k,q){const el=$('#sug-'+k);if(!el)return;const C=TAGCFG[k];q=St
  const items=q?pool.filter(t=>t.toLowerCase().includes(q)).sort((a,b)=>(b.toLowerCase().startsWith(q))-(a.toLowerCase().startsWith(q))).slice(0,8):(C.all?pool:[]);
  SUG={k,items,idx:items.length&&q?0:-1};
  el.innerHTML=items.map((t,i)=>{const j=q?t.toLowerCase().indexOf(q):0;return`<button type="button" role="option" class="${i===SUG.idx?'on':''}" data-act="tagAdd" data-k="${k}" data-v="${esc(t)}">${esc(t.slice(0,j))}<b>${esc(t.slice(j,j+q.length))}</b>${esc(t.slice(j+q.length))}</button>`}).join('')}
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.tag)showSug(t.dataset.tag,t.value)});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset&&t.dataset.ahd&&ui.addH){ui.addH.vals[t.dataset.ahd]=t.value;const cur=(ui.addH.cur||{})[t.dataset.ahd]||0;t.classList.toggle('changed',(parseFloat(t.value)||0)!==cur);
+  const tot=[...document.querySelectorAll('[data-ahd]')].reduce((s,i)=>s+(parseFloat(i.value)||0),0);const o=$('#ahTot');if(o)o.textContent=hrs(r2(tot));return}
+ if(t.id==='ahNote'&&ui.addH){ui.addH.note=t.value;return}if(t.dataset&&t.dataset.tag)showSug(t.dataset.tag,t.value)});
 document.addEventListener('keydown',e=>{const t=e.target;if(!t.dataset||!t.dataset.tag)return;const k=t.dataset.tag;
  if(e.key==='Enter'||e.key===','){e.preventDefault();const v=SUG.k===k&&SUG.idx>=0?SUG.items[SUG.idx]:t.value;if(String(v).trim()){t.value='';addTag(k,v)}return}
  if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!SUG.items.length)return;e.preventDefault();SUG.idx=(SUG.idx+(e.key==='ArrowDown'?1:-1)+SUG.items.length)%SUG.items.length;document.querySelectorAll('#sug-'+k+' button').forEach((b,i)=>b.classList.toggle('on',i===SUG.idx));return}
@@ -1112,6 +1158,8 @@ function discordHTML(){const h=ui.hookDraft||{};const fld=(k,l,what)=>`<div clas
 function paintAgents(){const el=$('#agList');if(el)el.innerHTML=agentsHTML()}
 document.addEventListener('input',onField);
 document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='ahAgent'&&ui.addH){ui.addH={pid:t.value,client:'',vals:{}};addHPaint('ahClient');return}
+ if(t.id==='ahClient'&&ui.addH){ui.addH.client=t.value.trim();ui.addH.vals={};addHPaint();return}
  if(t.id==='cmpFile'&&t.files&&t.files[0]){loadCmp(t.files[0]);return}
  if(t.dataset&&t.dataset.cmpSt!=null&&ui.cmp){const k=t.dataset.cmpSt;ui.cmp.over={...(ui.cmp.over||{})};if(t.value==='__reset'||!t.value)delete ui.cmp.over[k];else ui.cmp.over[k]=t.value;cmpRepaint();return}
  if(t.id==='cmpSort'&&ui.cmp){ui.cmp.sort=t.value;cmpRepaint('#cmpSort');return}
