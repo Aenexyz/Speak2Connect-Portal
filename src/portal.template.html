@@ -84,6 +84,13 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 .notice.warn{background:#fff7e6;border-color:#f59e0b;color:#5b3a00}.notice.warn b{color:#92400e}@media (prefers-color-scheme:dark){.notice.warn{background:#3a2a0a;border-color:#b7791f;color:#fde9c4}.notice.warn b{color:#fbbf24}}
 .badge.bad{background:rgba(196,43,28,.12);color:#c42b1c;border-color:rgba(196,43,28,.35)}
 @keyframes flashrow{from{background:rgba(20,184,166,.28)}to{background:transparent}}tr.flash td{animation:flashrow 1.6s ease-out}
+.btn.bulge{border:1px solid #9be3c4;border-radius:999px;padding:8px 18px;color:#0b5d3f;font-weight:700;background:linear-gradient(180deg,#e9fbf2 0%,#c9f2de 55%,#b3ebd0 100%);
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.85),inset 0 -3px 6px rgba(16,122,84,.14),0 4px 10px rgba(16,122,84,.18),0 1px 2px rgba(16,122,84,.2);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+.btn.bulge:hover{transform:translateY(-1px);filter:brightness(1.03);box-shadow:inset 0 2px 0 rgba(255,255,255,.9),inset 0 -3px 6px rgba(16,122,84,.16),0 7px 16px rgba(16,122,84,.24),0 2px 3px rgba(16,122,84,.2)}
+.btn.bulge:active{transform:translateY(1px);box-shadow:inset 0 2px 5px rgba(16,122,84,.22),0 1px 2px rgba(16,122,84,.18)}
+.btn.bulge:focus-visible{outline:3px solid #34d399;outline-offset:2px}
+@media (prefers-color-scheme:dark){.btn.bulge{color:#d1fae5;border-color:#2f8f69;background:linear-gradient(180deg,#2c7a5a 0%,#1f6247 60%,#185239 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),inset 0 -3px 6px rgba(0,0,0,.25),0 4px 12px rgba(0,0,0,.35)}}
+@media (prefers-reduced-motion:reduce){.btn.bulge{transition:none}.btn.bulge:hover,.btn.bulge:active{transform:none}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .stat{background:var(--panel);border-radius:12px;padding:14px 16px}.stat span{display:block;font-size:13px;color:var(--mute)}.stat b{font:800 24px Montserrat}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
@@ -555,7 +562,7 @@ function cmpDownload(){const rows=cmpRows();const q=v=>`"${String(v??'').replace
 function adminTsHTML(){const w=ui.aweek;const es=entries().filter(e=>inWeek(e,w));const fs=people('freelancer');const by={};es.forEach(e=>(by[e.pid]=by[e.pid]||[]).push(e));
  const ids=Object.keys(by).sort((a,b)=>(S.people[a]?.name||'').localeCompare(S.people[b]?.name||''));const tot=es.reduce((s,e)=>s+(+e.hours||0),0);
  const missing=fs.filter(p=>!by[p.id]&&p.status!=='inactive');
- return`<section class="card"><div class="row sp"><div><h2>Weekly timesheets</h2><p class="mute small">Click an agent to see each submission, then click a submission to open it.</p></div><div class="row" style="gap:10px"><button class="btn ghost sm" data-act="cmpPick">Compare with Upwork CSV</button><input type="file" id="cmpFile" accept=".csv,text/csv" hidden>${wkNav('aweek')}</div></div>
+ return`<section class="card"><div class="row sp"><div><h2>Weekly timesheets</h2><p class="mute small">Click an agent to see each submission, then click a submission to open it.</p></div><div class="row" style="gap:10px"><button class="btn sm bulge" data-act="cmpPick">Compare with Upwork CSV</button><input type="file" id="cmpFile" accept=".csv,text/csv" hidden>${wkNav('aweek')}</div></div>
  <div class="stats"><div class="stat"><span>Agents who submitted</span><b>${ids.length}</b></div><div class="stat"><span>Total hours</span><b>${hrs(tot)}</b></div><div class="stat"><span>Entries</span><b>${es.length}</b></div></div>
  ${cmpHTML()}
  ${ids.length?`<div class="scroll"><table><thead><tr><th>Agent</th>${DAYS.map((d,i)=>`<th class="n">${d}<br><span class="small">${pd(addD(w,i)).getDate()}</span></th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
