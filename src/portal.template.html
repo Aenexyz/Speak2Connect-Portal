@@ -101,7 +101,9 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 .btn.bulge:hover{transform:translateY(-1px);filter:brightness(1.03);box-shadow:inset 0 2px 0 rgba(255,255,255,.9),inset 0 -3px 6px rgba(16,122,84,.16),0 7px 16px rgba(16,122,84,.24),0 2px 3px rgba(16,122,84,.2)}
 .btn.bulge:active{transform:translateY(1px);box-shadow:inset 0 2px 5px rgba(16,122,84,.22),0 1px 2px rgba(16,122,84,.18)}
 .btn.bulge:focus-visible{outline:3px solid #34d399;outline-offset:2px}
-@media (prefers-color-scheme:dark){.btn.bulge{color:#d1fae5;border-color:#2f8f69;background:linear-gradient(180deg,#2c7a5a 0%,#1f6247 60%,#185239 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),inset 0 -3px 6px rgba(0,0,0,.25),0 4px 12px rgba(0,0,0,.35)}}
+.btn.bulge.deep{color:#053b30;border-color:#3fcfb4;background:linear-gradient(180deg,#a7f3e4 0%,#5fdcc4 55%,#3cc9ae 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.7),inset 0 -3px 6px rgba(6,95,79,.2),0 4px 10px rgba(13,148,136,.25),0 1px 2px rgba(13,148,136,.25)}
+.btn.bulge.deep:hover{box-shadow:inset 0 2px 0 rgba(255,255,255,.75),inset 0 -3px 6px rgba(6,95,79,.22),0 7px 16px rgba(13,148,136,.3),0 2px 3px rgba(13,148,136,.25)}
+@media (prefers-color-scheme:dark){.btn.bulge.deep{color:#ecfeff;border-color:#2aa596;background:linear-gradient(180deg,#1f9e8c 0%,#15806f 60%,#0f6a5c 100%)}.btn.bulge{color:#d1fae5;border-color:#2f8f69;background:linear-gradient(180deg,#2c7a5a 0%,#1f6247 60%,#185239 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),inset 0 -3px 6px rgba(0,0,0,.25),0 4px 12px rgba(0,0,0,.35)}}
 @media (prefers-reduced-motion:reduce){.btn.bulge{transition:none}.btn.bulge:hover,.btn.bulge:active{transform:none}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .stat{background:var(--panel);border-radius:12px;padding:14px 16px}.stat span{display:block;font-size:13px;color:var(--mute)}.stat b{font:800 24px Montserrat}
@@ -633,7 +635,7 @@ async function addHSave(){const a=ui.addH,w=ui.aweek,err=$('#ahErr');const fail=
 function adminTsHTML(){const w=ui.aweek;const es=entries().filter(e=>inWeek(e,w));const fs=people('freelancer');const by={};es.forEach(e=>(by[e.pid]=by[e.pid]||[]).push(e));
  const ids=Object.keys(by).sort((a,b)=>(S.people[a]?.name||'').localeCompare(S.people[b]?.name||''));const tot=es.reduce((s,e)=>s+(+e.hours||0),0);
  const missing=noHoursAgents(w,es);
- return`<section class="card"><div class="row sp"><div><h2>Weekly timesheets</h2><p class="mute small">Click an agent to see each submission, then click a submission to open it.</p></div><div class="row" style="gap:10px"><button class="btn sm acc" data-act="addH">+ Add hours</button><button class="btn sm bulge" data-act="cmpPick">Compare with Upwork CSV</button><input type="file" id="cmpFile" accept=".csv,text/csv" hidden>${wkNav('aweek')}</div></div>
+ return`<section class="card"><div class="row sp"><div><h2>Weekly timesheets</h2><p class="mute small">Click an agent to see each submission, then click a submission to open it.</p></div><div class="row" style="gap:10px"><button class="btn sm bulge deep" data-act="addH">+ Add hours</button><button class="btn sm bulge" data-act="cmpPick">Compare with Upwork CSV</button><input type="file" id="cmpFile" accept=".csv,text/csv" hidden>${wkNav('aweek')}</div></div>
  <div class="stats"><div class="stat"><span>Agents who submitted</span><b>${ids.length}</b></div><div class="stat"><span>Total hours</span><b>${hrs(tot)}</b></div><div class="stat"><span>Entries</span><b>${es.length}</b></div></div>
  ${cmpHTML()}
  ${ids.length?`<div class="scroll"><table><thead><tr><th>Agent</th>${DAYS.map((d,i)=>`<th class="n">${d}<br><span class="small">${pd(addD(w,i)).getDate()}</span></th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
