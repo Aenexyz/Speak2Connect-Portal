@@ -563,7 +563,7 @@ function cmpMatch(r,fs,map){if(map[r.key]&&S.people[map[r.key]])return{pid:map[r
  return c.length===1?{pid:c[0].id,how:'close'}:null}
 const CMP_TOL=0.1;
 function cmpRows(){const c=ui.cmp,w=ui.aweek,fs=people('freelancer');const ph={};
- entries().filter(e=>inWeek(e,w)&&ckey(e.client)!==ckey(MGR_CLIENT)).forEach(e=>{ph[e.pid]=(ph[e.pid]||0)+(+e.hours||0)});
+ const s2={};entries().filter(e=>inWeek(e,w)).forEach(e=>{const t=isS2C(e.client)?s2:ph;t[e.pid]=(t[e.pid]||0)+(+e.hours||0)});ui.cmpS2C=s2;
  const by={},out=[];for(const r of c.rows){const m=cmpMatch(r,fs,c.map);if(!m){out.push({st:'unmatched',r,d:Infinity});continue}
   const x=by[m.pid]=by[m.pid]||{pid:m.pid,csv:0,names:[],how:m.how};x.csv+=r.hours;x.names.push(r.name+(r.uid?` (${r.uid})`:''))}
  for(const x of Object.values(by)){const pt=r2(ph[x.pid]||0),cv=r2(x.csv),d=r2(pt-cv);
@@ -577,7 +577,7 @@ function cmpHTML(){const c=ui.cmp;if(!c)return'';const w=ui.aweek;const rows=cmp
  const srt=c.sort||'attention';const sorted=cmpSorted(rows);
  const list=c.only?sorted.filter(x=>cmpEff(x)!=='match'):sorted;const fs=people('freelancer').slice().sort((a,b)=>a.name.localeCompare(b.name));
  const sv=(v)=>v==null?'<span class="mute">–</span>':hrs(v);
- return`<section class="card soft" id="cmpPanel" style="margin:14px 0"><div class="row sp"><div><h3 style="margin:0">Upwork comparison</h3><p class="small mute" style="margin:2px 0 0">${esc(c.file)}${c.from?` · ${esc(fmtD(c.from))} – ${esc(fmtDY(c.to||addD(c.from,6)))}`:''} · Upwork hours vs. hours submitted in the portal (${MGR_CLIENT} manager time not included). Differences of ${CMP_TOL*60|0} minutes or less count as a match.</p></div>
+ return`<section class="card soft" id="cmpPanel" style="margin:14px 0"><div class="row sp"><div><h3 style="margin:0">Upwork comparison</h3><p class="small mute" style="margin:2px 0 0">${esc(c.file)}${c.from?` · ${esc(fmtD(c.from))} – ${esc(fmtDY(c.to||addD(c.from,6)))}`:''} · Upwork hours vs. hours submitted in the portal (${MGR_CLIENT} hours not included). Differences of ${CMP_TOL*60|0} minutes or less count as a match.</p></div>
  <span class="row" style="gap:8px"><button class="btn ghost sm" data-act="cmpCsv">Download results</button><button class="btn link sm" data-act="cmpClose">Close</button></span></div>
  ${off?`<div class="notice warn small" role="status" style="margin-top:10px"><div>This CSV is for the week of <b>${esc(fmtDY(wk))}</b>, but you're viewing the week of <b>${esc(fmtDY(w))}</b>. <button class="btn link" data-act="cmpWeek">Go to the CSV's week</button></div></div>`:''}
  ${odd?`<p class="small mute">Note: the CSV covers ${esc(fmtD(c.from))} – ${esc(fmtDY(c.to))}, which isn't a Monday–Sunday week. Portal hours are for Monday–Sunday.</p>`:''}
@@ -590,7 +590,7 @@ function cmpHTML(){const c=ui.cmp;if(!c)return'';const w=ui.aweek;const rows=cmp
   const ef=cmpEff(x),ed=ef!==x.st;const[ecl,elb]=CMP_ST[ef];
   const stCell=`<div class="row" style="gap:6px;flex-wrap:nowrap"><span class="badge ${ecl}">${elb}</span><select class="stsel" data-cmp-st="${esc(x.pid)}" aria-label="Change status for ${esc(p.name||'agent')}" title="Change status"><option value="">Edit</option>${['match','higher','lower','noportal','nocsv'].map(k=>`<option value="${k}"${ed&&ef===k?' selected':''}>${CMP_ST[k][1].replace('✓ ','')}</option>`).join('')}${ed?'<option value="__reset">Reset to automatic</option>':''}</select></div>${ed?`<div class="small mute">Edited · was ${esc(CMP_ST[x.st][1].replace('✓ ',''))}</div>`:''}`;
   return`<tr><td data-l="Agent"><button class="btn link" style="padding:0;min-height:0;font-weight:700;text-align:left" data-act="cmpOpen" data-id="${esc(x.pid)}">${esc(p.name||'Agent')}</button>${vpTag(x.pid)}${x.how==='close'||x.how==='linked'?`<div class="small mute">Upwork: ${esc((x.names||[]).join(', '))}</div>`:''}</td>
-  <td class="n" data-l="Upwork hours">${sv(x.csv)}</td><td class="n" data-l="Portal hours">${sv(x.portal)}</td><td class="n" data-l="Difference">${df}</td><td data-l="Status">${stCell}${(ef==='noportal'||ef==='lower')&&addHOk(w)?`<button class="btn link sm" style="padding:0;min-height:0;margin-top:4px" data-act="addH" data-id="${esc(x.pid)}">+ Add hours</button>`:''}</td></tr>`}).join('')||`<tr><td colspan="5" class="mute">Everything matches.</td></tr>`}</tbody></table></div></section>`}
+  <td class="n" data-l="Upwork hours">${sv(x.csv)}</td><td class="n" data-l="Portal hours">${sv(x.portal)}${(ui.cmpS2C||{})[x.pid]?`<div class="small mute" title="Speak2Connect hours are not part of the Upwork comparison">+${hrs(r2(ui.cmpS2C[x.pid]))} ${MGR_CLIENT} not counted</div>`:''}</td><td class="n" data-l="Difference">${df}</td><td data-l="Status">${stCell}${(ef==='noportal'||ef==='lower')&&addHOk(w)?`<button class="btn link sm" style="padding:0;min-height:0;margin-top:4px" data-act="addH" data-id="${esc(x.pid)}">+ Add hours</button>`:''}</td></tr>`}).join('')||`<tr><td colspan="5" class="mute">Everything matches.</td></tr>`}</tbody></table></div></section>`}
 const cmpKey=x=>x.r?x.r.key:x.pid;
 const cmpEff=x=>{const o=ui.cmp&&ui.cmp.over&&ui.cmp.over[cmpKey(x)];return o&&CMP_ST[o]?o:x.st};
 const CMP_ORDER=['unmatched','noportal','lower','higher','nocsv','match'];
@@ -601,7 +601,7 @@ function cmpSorted(rows){rows=rows||cmpRows();const srt=(ui.cmp&&ui.cmp.sort)||'
 function cmpRepaint(focusSel){const el=$('#atList');if(!el)return;const y=scrollY;el.innerHTML=adminTsHTML();scrollTo(0,y);if(focusSel)$(focusSel)?.focus()}
 const CMP_CHIP={match:'match',higher:'portal higher',lower:'portal lower',noportal:'not in portal',nocsv:'outside client',unmatched:'name not matched'};
 function cmpDownload(){const rows=cmpSorted();const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
- const lines=[['Agent','Upwork name','Upwork hours','Portal hours','Difference (portal - Upwork)','Status'].map(q).join(',')].concat(rows.map(x=>x.st==='unmatched'?[x.r.name,x.r.name+(x.r.uid?` (${x.r.uid})`:''),r2(x.r.hours),'','',CMP_ST[x.st][1]].map(q).join(','):[S.people[x.pid]?.name||'',(x.names||[]).join('; '),x.csv??'',x.portal??'',x.st==='nocsv'||x.st==='noportal'?'':x.diff,CMP_ST[cmpEff(x)][1].replace('✓ ','')+(cmpEff(x)!==x.st?' (edited)':'')].map(q).join(',')));
+ const s2=ui.cmpS2C||{};const lines=[['Agent','Upwork name','Upwork hours','Portal hours','Difference (portal - Upwork)','Status',MGR_CLIENT+' hours (not counted)'].map(q).join(',')].concat(rows.map(x=>x.st==='unmatched'?[x.r.name,x.r.name+(x.r.uid?` (${x.r.uid})`:''),r2(x.r.hours),'','',CMP_ST[x.st][1]].map(q).join(','):[S.people[x.pid]?.name||'',(x.names||[]).join('; '),x.csv??'',x.portal??'',x.st==='nocsv'||x.st==='noportal'?'':x.diff,CMP_ST[cmpEff(x)][1].replace('✓ ','')+(cmpEff(x)!==x.st?' (edited)':''),s2[x.pid]?r2(s2[x.pid]):''].map(q).join(',')));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=`upwork-comparison-${ui.aweek}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 // ---- Add / edit an agent's hours for a week (admin and payroll). Current week and up to 2 weeks back.
 // Each changed day replaces that agent+client's entries for the day with one hours-only entry (manual:true).
@@ -1118,6 +1118,8 @@ async function seedContracts(){if(seeding||!db)return;seeding=true;try{
   for(const[k,o]of pairs){if(have.has(k)||!ppl[o.pid])continue;await col('contracts').doc(`${o.pid}__${ckey(o.client)}__seed`).set({pid:o.pid,pname:ppl[o.pid].name||o.pname||'',client:o.client,agentRate:o.rate??null,agentUnit:o.unit==='php_wk'?'php_wk':'usd_h',contractType:'hourly',clientRate:null,clientWeekly:null,upworkFee:null,status:'active',startDate:o.first||'',endDate:'',createdAt:Date.now(),createdBy:'Set up from existing rates'})}
   await db.doc('settings/app').set({...S.settings,ctV1:true})}catch(e){console.error('contracts',e);seeding=false}}
 const MGR_CLIENT='Speak2Connect';
+// True for any spelling of the internal Speak2Connect client ("Speak 2 Connect", "speak2connect", "S2C", "Speak to Connect"…).
+const isS2C=c=>{const k=String(c||'').toLowerCase().replace(/[^a-z0-9]+/g,'');return k==='s2c'||k.startsWith('speak2connect')||k.startsWith('speaktoconnect')};
 const hhmm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const durTxt=ms=>{const m=Math.max(0,Math.floor(ms/60000));const h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
 function mgrBarHTML(p){if(!p||!p.isManager)return'';const c=p.clock;
