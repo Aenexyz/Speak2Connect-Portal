@@ -549,14 +549,15 @@ const nmOf=x=>x.r?x.r.name:(S.people[x.pid]?.name||'');
 const CMP_ST={match:['ok','✓ Match'],higher:['warn','Portal higher'],lower:['warn','Portal lower'],noportal:['bad','Not in portal'],nocsv:['acc','Outside client'],unmatched:['','Name not matched']};
 function cmpHTML(){const c=ui.cmp;if(!c)return'';const w=ui.aweek;const rows=cmpRows();const n=k=>rows.filter(x=>cmpEff(x)===k).length;
  const wk=c.from?wkStart(c.from):'';const off=wk&&wk!==w;const odd=c.from&&c.to&&(c.from!==wk||c.to!==addD(c.from,6));
- const list=c.only?rows.filter(x=>cmpEff(x)!=='match'):rows;const fs=people('freelancer').slice().sort((a,b)=>a.name.localeCompare(b.name));
+ const srt=c.sort||'attention';const sorted=cmpSorted(rows);
+ const list=c.only?sorted.filter(x=>cmpEff(x)!=='match'):sorted;const fs=people('freelancer').slice().sort((a,b)=>a.name.localeCompare(b.name));
  const sv=(v)=>v==null?'<span class="mute">–</span>':hrs(v);
  return`<section class="card soft" id="cmpPanel" style="margin:14px 0"><div class="row sp"><div><h3 style="margin:0">Upwork comparison</h3><p class="small mute" style="margin:2px 0 0">${esc(c.file)}${c.from?` · ${esc(fmtD(c.from))} – ${esc(fmtDY(c.to||addD(c.from,6)))}`:''} · Upwork hours vs. hours submitted in the portal (${MGR_CLIENT} manager time not included). Differences of ${CMP_TOL*60|0} minutes or less count as a match.</p></div>
  <span class="row" style="gap:8px"><button class="btn ghost sm" data-act="cmpCsv">Download results</button><button class="btn link sm" data-act="cmpClose">Close</button></span></div>
  ${off?`<div class="notice warn small" role="status" style="margin-top:10px"><div>This CSV is for the week of <b>${esc(fmtDY(wk))}</b>, but you're viewing the week of <b>${esc(fmtDY(w))}</b>. <button class="btn link" data-act="cmpWeek">Go to the CSV's week</button></div></div>`:''}
  ${odd?`<p class="small mute">Note: the CSV covers ${esc(fmtD(c.from))} – ${esc(fmtDY(c.to))}, which isn't a Monday–Sunday week. Portal hours are for Monday–Sunday.</p>`:''}
  <div class="row" style="gap:8px;margin:12px 0 4px;flex-wrap:wrap">${[['match','ok'],['higher','warn'],['lower','warn'],['noportal','bad'],['nocsv','acc'],['unmatched','']].filter(([k])=>n(k)).map(([k,cl])=>`<span class="badge ${cl}">${n(k)} ${CMP_CHIP[k]}</span>`).join('')}
- <label class="row small" style="gap:6px;margin-left:auto;flex-wrap:nowrap"><input type="checkbox" id="cmpOnly"${c.only?' checked':''}> Show differences only</label></div>
+ <span class="row" style="gap:14px;margin-left:auto;flex-wrap:wrap"><label class="row small" style="gap:8px;flex-wrap:nowrap"><span class="mute">Sort by</span><select id="cmpSort" style="width:auto">${[['attention','Needs attention first'],['name','Agent name (A–Z)'],['diff','Biggest difference'],['upwork','Upwork hours (highest)'],['portal','Portal hours (highest)'],['status','Status']].map(([k,l])=>`<option value="${k}"${srt===k?' selected':''}>${l}</option>`).join('')}</select></label><label class="row small" style="gap:6px;flex-wrap:nowrap"><input type="checkbox" id="cmpOnly"${c.only?' checked':''}> Show differences only</label></span></div>
  ${c.blank?`<p class="small mute" style="margin:4px 0">${c.blank} row${c.blank===1?'':'s'} in the CSV had no hours and ${c.blank===1?'was':'were'} counted as 0.</p>`:''}
  <div class="scroll"><table class="stack"><thead><tr><th>Agent</th><th class="n">Upwork hours</th><th class="n">Portal hours</th><th class="n">Difference<br><span class="small mute">portal − Upwork</span></th><th>Status</th></tr></thead><tbody>
  ${list.map(x=>{const[cl,lb]=CMP_ST[x.st];if(x.st==='unmatched')return`<tr><td data-l="Agent"><b>${esc(x.r.name)}</b>${x.r.uid?` <span class="small mute">(${esc(x.r.uid)})</span>`:''}<div style="margin-top:6px"><select data-cmp-link="${esc(x.r.key)}" style="width:auto;max-width:100%" aria-label="Link ${esc(x.r.name)} to an agent"><option value="">Link to an agent…</option>${fs.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div></td><td class="n" data-l="Upwork hours">${sv(r2(x.r.hours))}</td><td class="n" data-l="Portal hours"><span class="mute">?</span></td><td class="n" data-l="Difference"><span class="mute">–</span></td><td data-l="Status"><span class="badge">${lb}</span></td></tr>`;
@@ -567,9 +568,14 @@ function cmpHTML(){const c=ui.cmp;if(!c)return'';const w=ui.aweek;const rows=cmp
   <td class="n" data-l="Upwork hours">${sv(x.csv)}</td><td class="n" data-l="Portal hours">${sv(x.portal)}</td><td class="n" data-l="Difference">${df}</td><td data-l="Status">${stCell}</td></tr>`}).join('')||`<tr><td colspan="5" class="mute">Everything matches.</td></tr>`}</tbody></table></div></section>`}
 const cmpKey=x=>x.r?x.r.key:x.pid;
 const cmpEff=x=>{const o=ui.cmp&&ui.cmp.over&&ui.cmp.over[cmpKey(x)];return o&&CMP_ST[o]?o:x.st};
+const CMP_ORDER=['unmatched','noportal','lower','higher','nocsv','match'];
+function cmpSorted(rows){rows=rows||cmpRows();const srt=(ui.cmp&&ui.cmp.sort)||'attention';const byNm=(a,b)=>nmOf(a).localeCompare(nmOf(b));
+ const up=x=>x.r?x.r.hours:(x.csv??-1),pt=x=>x.r?-1:(x.portal??-1),dv=x=>x.r?Infinity:(x.st==='nocsv'||x.st==='noportal')?x.d:Math.abs(x.diff||0);
+ const f={name:byNm,diff:(a,b)=>(dv(b)-dv(a))||byNm(a,b),upwork:(a,b)=>(up(b)-up(a))||byNm(a,b),portal:(a,b)=>(pt(b)-pt(a))||byNm(a,b),status:(a,b)=>(CMP_ORDER.indexOf(cmpEff(a))-CMP_ORDER.indexOf(cmpEff(b)))||byNm(a,b)}[srt];
+ return f?rows.slice().sort((a,b)=>{const r=f(a,b);return isNaN(r)?byNm(a,b):r}):rows}
 function cmpRepaint(focusSel){const el=$('#atList');if(!el)return;const y=scrollY;el.innerHTML=adminTsHTML();scrollTo(0,y);if(focusSel)$(focusSel)?.focus()}
 const CMP_CHIP={match:'match',higher:'portal higher',lower:'portal lower',noportal:'not in portal',nocsv:'outside client',unmatched:'name not matched'};
-function cmpDownload(){const rows=cmpRows();const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+function cmpDownload(){const rows=cmpSorted();const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
  const lines=[['Agent','Upwork name','Upwork hours','Portal hours','Difference (portal - Upwork)','Status'].map(q).join(',')].concat(rows.map(x=>x.st==='unmatched'?[x.r.name,x.r.name+(x.r.uid?` (${x.r.uid})`:''),r2(x.r.hours),'','',CMP_ST[x.st][1]].map(q).join(','):[S.people[x.pid]?.name||'',(x.names||[]).join('; '),x.csv??'',x.portal??'',x.st==='nocsv'||x.st==='noportal'?'':x.diff,CMP_ST[cmpEff(x)][1].replace('✓ ','')+(cmpEff(x)!==x.st?' (edited)':'')].map(q).join(',')));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=`upwork-comparison-${ui.aweek}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function adminTsHTML(){const w=ui.aweek;const es=entries().filter(e=>inWeek(e,w));const fs=people('freelancer');const by={};es.forEach(e=>(by[e.pid]=by[e.pid]||[]).push(e));
@@ -1093,6 +1099,7 @@ document.addEventListener('input',onField);
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='cmpFile'&&t.files&&t.files[0]){loadCmp(t.files[0]);return}
  if(t.dataset&&t.dataset.cmpSt!=null&&ui.cmp){const k=t.dataset.cmpSt;ui.cmp.over={...(ui.cmp.over||{})};if(t.value==='__reset'||!t.value)delete ui.cmp.over[k];else ui.cmp.over[k]=t.value;cmpRepaint();return}
+ if(t.id==='cmpSort'&&ui.cmp){ui.cmp.sort=t.value;cmpRepaint('#cmpSort');return}
  if(t.id==='cmpOnly'&&ui.cmp){ui.cmp.only=t.checked;cmpRepaint('#cmpOnly');return}
  if(t.dataset&&t.dataset.cmpLink!=null&&ui.cmp&&t.value){const k=t.dataset.cmpLink;ui.cmp.map={...ui.cmp.map,[k]:t.value};cmpRepaint();
   W(()=>db.doc('settings/csvMap').set({map:ui.cmp.map,updatedAt:Date.now()}),`Linked to ${S.people[t.value]?.name||'agent'}. This will be remembered for future CSVs.`);return}
