@@ -129,3 +129,12 @@ The Firebase settings in `firebase-config.js` are meant to be public; access is 
 - The Firestore rules only require Firebase's anonymous sign-in, which the portal does automatically. That blocks bots, but **anyone who opens the portal can read and change every record**, including payslips.
 
 Before you put real payroll or client data in the portal, add real accounts: Firebase Authentication with email and password for each freelancer and admin, and Firestore rules that limit each freelancer to their own records and give admins access to everything.
+
+## Payroll week and contract types (backend rules)
+
+- **Payroll week:** Monday 00:00 – Sunday 23:59 **UTC** (not shown in the interface). Timesheet time in/out are treated as Philippine time (UTC+8), so the cutoff is Monday 8:00 AM PH time.
+- **Upwork contracts** (Upwork fee above 0%): a shift that crosses the cutoff is split at the cutoff, like Upwork counts it.
+- **Outside clients** (0% Upwork fee), **Speak2Connect** time and entries without a contract: the whole shift counts in the week it started.
+- **Hours-only entries** added by admins (no time in/out) stay on their date.
+- Applied to: payslip generation, manager 40 h cap and overtime, the Managers tab hours, the Upwork comparison and the **Week** view of the Reports summary. The Timesheets tab still lists entries by their own date. The portal also loads the following Monday's entries so early-Monday shifts land in the right week.
+- **Upwork comparison** counts Upwork-contract hours only; outside-client and Speak2Connect hours are shown as "not counted". Contracts with 0% fee show an **Outside client** label on the Contracts tab.
