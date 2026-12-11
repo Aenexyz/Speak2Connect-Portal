@@ -97,6 +97,14 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 @media(max-width:600px){.ahgrid thead{display:none}.ahgrid tbody tr,.ahgrid tfoot tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 0}.ahgrid .ahcl{grid-column:1/-1;padding:0}.ahgrid tfoot td[colspan]{display:none}.ahgrid tfoot tr{display:flex;justify-content:space-between;align-items:center}.ahgrid tfoot td::before{display:none!important}.ahgrid td{padding:0;text-align:left}
  .ahgrid td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute);margin-bottom:3px;white-space:nowrap}.ahgrid .ahtot{display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:9px}}
 .ahin{width:100%;min-width:52px;text-align:center;padding:8px 4px}.ahin.changed{border-color:#14b8a6;box-shadow:0 0 0 2px rgba(20,184,166,.25);font-weight:700}
+.sline{font-size:16px;line-height:1.55;margin:10px 0 14px}
+.sboxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media(max-width:700px){.sboxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sbox{position:relative;display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--bg);cursor:help;outline:none}
+.sbox:hover,.sbox:focus-visible{border-color:#14b8a6;box-shadow:0 0 0 3px rgba(20,184,166,.18)}
+.sbox .sl{font-size:13px;color:var(--mute);font-weight:600}.sbox .sv{font-size:24px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}.sbox .ss{font-size:12.5px;color:var(--mute)}
+.sbox.pos .sv{color:#0f8a5f}.sbox.neg .sv{color:#c42b1c}@media (prefers-color-scheme:dark){.sbox.pos .sv{color:#34d399}.sbox.neg .sv{color:#f87171}}
+.sbox[data-tip]:hover::after,.sbox[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;left:8px;right:8px;top:calc(100% + 8px);z-index:30;background:var(--ink);color:var(--bg);font-size:13px;font-weight:500;line-height:1.45;padding:9px 11px;border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.25);pointer-events:none}
+.slist{margin-top:14px}.slist summary{cursor:pointer;font-weight:700;padding:6px 0}.slist table{margin-top:6px}
 .btn.bulge{border:1px solid #9be3c4;border-radius:999px;padding:8px 18px;color:#0b5d3f;font-weight:700;background:linear-gradient(180deg,#e9fbf2 0%,#c9f2de 55%,#b3ebd0 100%);
  box-shadow:inset 0 2px 0 rgba(255,255,255,.85),inset 0 -3px 6px rgba(16,122,84,.14),0 4px 10px rgba(16,122,84,.18),0 1px 2px rgba(16,122,84,.2);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
 .btn.bulge:hover{transform:translateY(-1px);filter:brightness(1.03);box-shadow:inset 0 2px 0 rgba(255,255,255,.9),inset 0 -3px 6px rgba(16,122,84,.16),0 7px 16px rgba(16,122,84,.24),0 2px 3px rgba(16,122,84,.2)}
@@ -427,7 +435,7 @@ function paint(id,html){const el=document.getElementById(id);if(!el)return;const
 document.addEventListener('focusout',()=>setTimeout(()=>{if(document.querySelector('[data-stale="1"]'))renderData()},50));
 function renderData(){const v=view();if(v!==lastView){render();return}
  if(v==='admin'){const n=Object.values(S.notes).filter(x=>!x.read).length;const b=$('#bellN');if(b){b.textContent=n;b.hidden=!n}
-  if(ui.atab==='agents')paint('agList',agentsHTML());if(ui.atab==='timesheets')paint('atList',adminTsHTML());if(ui.atab==='payslips')paint('apList',adminPayHTML());if(ui.atab==='managers')paint('mgList',managersHTML());if(ui.atab==='contracts')paint('ctList',contractsHTML());if(ui.atab==='reports'&&isPayroll()){paint('rpList',reportsHTML());loadReport()}
+  if(ui.atab==='agents')paint('agList',agentsHTML());if(ui.atab==='timesheets')paint('atList',adminTsHTML());if(ui.atab==='payslips')paint('apList',adminPayHTML());if(ui.atab==='managers')paint('mgList',managersHTML());if(ui.atab==='contracts')paint('ctList',contractsHTML());if(ui.atab==='reports'&&isPayroll()){paint('rpList',sumHTML()+reportsHTML());loadReport()}
   paint('notesPanel',ui.bellOpen?notesHTML():'')}
  if(v==='freelancer'){paint('mgrBar',mgrBarHTML(S.people[sess.fid]));const sig=myClients().join('|')+'#'+Object.keys(S.contracts||{}).length;if(ui.ftab==='timesheet'&&sig!==ui.ctSig){ui.ctSig=sig;const f=$('#tsForm');if(f&&!f.contains(document.activeElement))renderTsForm()}const p=S.people[sess.fid];if(ui.ftab==='profile')paint('fProfile',fProfileHTML(p));
   if(ui.ftab==='timesheet'){paint('tsList',fTsListHTML());const dl=$('#clientList');if(dl)dl.innerHTML=clientNames().map(c=>`<option value="${esc(c)}">`).join('')}
@@ -900,6 +908,8 @@ const ACT={
  agAddCopy:async()=>{const a=ui.addAg||{};const p=S.people[a.done]||a.doc||{};try{await navigator.clipboard.writeText(`Speak2Connect Portal\n${PORTAL_URL}\nEmail: ${p.email}\nTemporary password: ${a.pw}\nYou'll be asked to set your own password when you first sign in.`);toast('Sign-in details copied')}catch(e){toast('Copy was blocked by the browser.')}},
  ctNew:()=>{ui.ctForm={startDate:today()};openModal({type:'ctnew',title:'New contract'})},
  ctEdit:d=>{const c=S.contracts[d.id];if(!c)return;ui.ctEnd='';ui.ctForm={editId:d.id,pid:c.pid,client:c.client,ctype:c.contractType==='milestone'?'milestone':'hourly',agentRate:c.agentRate,agentUnit:c.agentUnit,clientRate:c.clientRate,clientWeekly:c.clientWeekly,upworkFee:c.upworkFee,startDate:c.startDate||''};openModal({type:'ctnew',title:'Edit contract'})},
+ rsMode:d=>{ui.rsMode=d.k;renderData()},rsNow:()=>{ui.rsDate='';renderData()},
+ rsNav:d=>{const R_=sumRange();const n=+d.k;let x;if(R_.m==='day')x=addD(R_.from,n);else if(R_.m==='week')x=addD(R_.from,7*n);else{const y=+R_.from.slice(0,4),mo=+R_.from.slice(5,7)-1+n;x=ds(new Date(y,mo,1))}if(x>today())return;ui.rsDate=x;renderData()},
  rpMode:d=>{ui.rpMode=d.k;ui.rpN='';renderData()},rpRefresh:()=>{ui.rp=null;renderData()},rpTable:()=>{ui.rpTable=!ui.rpTable;renderData()},
  ctDel:d=>{ui.ctRe='';ui.ctDel=d.id;ui.ctEnd='';paint('ctList',contractsHTML())},ctDelNo:()=>{ui.ctDel='';paint('ctList',contractsHTML())},
  ctRe:d=>{ui.ctRe=d.id;ui.ctDel='';paint('ctList',contractsHTML())},ctReNo:()=>{ui.ctRe='';paint('ctList',contractsHTML())},
@@ -1004,8 +1014,9 @@ function repPeriods(){const mode=ui.rpMode==='week'?'week':'month';const n=+ui.r
  if(mode==='week'){for(let i=n-1;i>=0;i--)keys.push(addD(cw,-7*i));from=keys[0]}
  else{const d=new Date();for(let i=n-1;i>=0;i--)keys.push(ds(new Date(d.getFullYear(),d.getMonth()-i,1)).slice(0,7));from=keys[0]+'-01'}
  const weeks=[];for(let w=wkStart(from);w<=cw;w=addD(w,7))weeks.push(w);return{mode,n,keys,from,weeks,cw,bk:x=>mode==='week'?wkStart(x):x.slice(0,7)}}
-function loadReport(){if(!db)return;const P=repPeriods();const rp=ui.rp=ui.rp||{cache:{},busy:new Set(),err:''};if(rp.err)return;
- const miss=P.weeks.filter(w=>!(w in rp.cache)&&!rp.busy.has(w));if(!miss.length)return;miss.forEach(w=>rp.busy.add(w));
+function loadReport(){needWeeks(repPeriods().weeks.concat(sumRange().weeks))}
+function needWeeks(ws){if(!db)return;const rp=ui.rp=ui.rp||{cache:{},busy:new Set(),err:''};if(rp.err)return;
+ const miss=[...new Set(ws)].filter(w=>!(w in rp.cache)&&!rp.busy.has(w));if(!miss.length)return;miss.forEach(w=>rp.busy.add(w));
  Promise.all(miss.map(w=>col('timesheets').where('wk','==',w).get().then(q=>{const o={};q.docs.forEach(d=>{o[d.id]=d.data()});rp.cache[w]=o})))
   .catch(e=>{console.error('report',e);rp.err='Could not load timesheets for this report. Click Refresh to try again.'})
   .finally(()=>{miss.forEach(w=>rp.busy.delete(w));if(ui.rp===rp)renderData()})}
@@ -1048,6 +1059,51 @@ function barChart({labels,tips,series,fmt,int}){const sm=innerWidth<700;const W_
   const tip=`<b>${esc(tips[i])}</b>`+series.map(s=>`<div><i style="background:${s.color}"></i>${esc(s.name)}: ${esc(fmt(s.values[i]))}</div>`).join('');
   hits+=`<rect class="hit" x="${x0}" y="${T}" width="${gw}" height="${ph}" data-tip="${esc(tip)}"/>`});
  return`${k>1?`<div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>`:''}<svg class="chart" viewBox="0 0 ${W_} ${H}" role="img" aria-label="${esc(series.map(s=>s.name).join(' and '))} by period">${g}${hits}${bars}${xl}</svg>`}
+// ---- Payroll summary for one day, week or month. Speak2Connect hours are left out of revenue and agent salary;
+// they count only as managers' salary (40 h a week cap plus approved overtime). All amounts in USD.
+function sumRange(){const m=['day','week','month'].includes(ui.rsMode)?ui.rsMode:'day';const t=today();let d=ui.rsDate||(m==='day'?t:t);let from,to,label;
+ if(m==='day'){from=to=d;label=fmtDY(d).replace(/^/,'')}else if(m==='week'){from=wkStart(d);to=addD(from,6);label=`${fmtD(from)} – ${fmtDY(to)}`}
+ else{from=d.slice(0,8)+'01';const x=new Date(+from.slice(0,4),+from.slice(5,7),0);to=ds(x);label=new Date(+from.slice(0,4),+from.slice(5,7)-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})}
+ const weeks=[];for(let w=wkStart(from);w<=to;w=addD(w,7))weeks.push(w);return{m,from,to,label,weeks,isNow:t>=from&&t<=to,dayLabel:m==='day'?new Date(d+'T00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}):''}}
+function sumData(R_){const fx=+S.settings.fx||0;const cts=Object.values(S.contracts||{});const td=today();
+ const o={rev:0,fee:0,agent:0,mgr:0,hrs:0,mgrH:0,noBill:0,noRate:0,noFx:false,people:{}};
+ const who=(pid,kind)=>{const p=o.people[pid+'|'+kind]=o.people[pid+'|'+kind]||{pid,kind,hrs:0,pay:0};return p};
+ const ctFor=(pid,client,date)=>{const k=ckey(client);const xs=cts.filter(c=>c.pid===pid&&ckey(c.client)===k);return xs.find(c=>(!c.startDate||c.startDate<=date)&&(!c.endDate||date<=c.endDate))||xs.sort((a,b)=>(b.startDate||'').localeCompare(a.startDate||''))[0]};
+ const payOf=(e,c,h)=>{const rr=S.rates[`${e.pid}__${ckey(e.client)}`];const useC=c&&numSet(c.agentRate);const rate=useC?+c.agentRate:rr&&numSet(rr.rate)?+rr.rate:null;if(rate==null)return null;
+  const unit=(useC?c.agentUnit:rr&&rr.unit)==='php_wk'?'php_wk':'usd_h';if(unit==='php_wk'){if(!fx){o.noFx=true;return null}return rate*h/WEEK_H/fx}
+  const dw=pd(e.date).getDay();const we=(dw===0||dw===6)&&rr&&+rr.wkendRate>0?+rr.wkendRate:null;return(we??rate)*h};
+ for(const w of R_.weeks){const es=Object.values((ui.rp&&ui.rp.cache[w])||{});const mgrWk={};
+  for(const e of es){if(!e.date||e.date<R_.from||e.date>R_.to||e.date>td)continue;const h=+e.hours||0;if(!h)continue;
+   if(isS2C(e.client)){const pay=payOf(e,null,h);if(pay==null){o.noRate+=h;continue}const x=mgrWk[e.pid]=mgrWk[e.pid]||{pay:0,h:0};x.pay+=pay;x.h+=h;continue}
+   const c=ctFor(e.pid,e.client,e.date);o.hrs+=h;
+   if(c&&c.contractType!=='milestone'){if(numSet(c.clientRate)){const r=+c.clientRate*h;o.rev+=r;o.fee+=r*(numSet(c.upworkFee)?+c.upworkFee/100:0)}else o.noBill+=h}else if(!c)o.noBill+=h;
+   const pay=payOf(e,c,h);if(pay==null){o.noRate+=h;continue}o.agent+=pay;const p=who(e.pid,'agent');p.hrs+=h;p.pay+=pay}
+  for(const[pid,x]of Object.entries(mgrWk)){const ot=otOf(pid,w,es.filter(e=>isS2C(e.client)).map(e=>({...e,client:MGR_CLIENT})));const wkH=ot.h||x.h;const ratio=wkH>0?Math.min(1,ot.paid/wkH):1;
+   const pay=x.pay*ratio,hh=x.h*ratio;o.mgr+=pay;o.mgrH+=hh;const p=who(pid,'mgr');p.hrs+=hh;p.pay+=pay}}
+ for(const c of cts){if(c.contractType!=='milestone'||!numSet(c.clientWeekly)||!c.startDate)continue;const daily=+c.clientWeekly/7;const end=c.status==='ended'&&c.endDate?c.endDate:td;
+  for(let d=R_.from>c.startDate?R_.from:c.startDate;d<=R_.to&&d<=end&&d<=td;d=addD(d,1)){o.rev+=daily;o.fee+=daily*(numSet(c.upworkFee)?+c.upworkFee/100:0)}}
+ for(const k of['rev','fee','agent','mgr','hrs','mgrH','noBill','noRate'])o[k]=r2(o[k]);o.net=r2(o.rev-o.fee-o.agent-o.mgr);o.margin=o.rev?Math.round(o.net/o.rev*1000)/10:null;
+ o.nAgents=Object.values(o.people).filter(p=>p.kind==='agent').length;o.nMgr=Object.values(o.people).filter(p=>p.kind==='mgr').length;return o}
+function sumHTML(){const R_=sumRange();const rp=ui.rp;const lbl={day:'Day',week:'Week',month:'Month'};const nowLbl={day:'Today',week:'This week',month:'This month'}[R_.m];
+ const head=`<section class="card" id="sumCard"><div class="row sp"><div><h2 style="margin:0">Summary</h2><p class="small mute" style="margin:2px 0 0">Revenue, Upwork fee, salaries and net profit in USD. ${MGR_CLIENT} hours aren't counted as revenue or agent work.</p></div>
+ <div class="row" style="gap:8px"><div class="subtabs" role="tablist" aria-label="Summary period" style="margin:0">${['day','week','month'].map(k=>`<button role="tab" data-act="rsMode" data-k="${k}" aria-selected="${R_.m===k}">${lbl[k]}</button>`).join('')}</div></div></div>
+ <div class="row sp" style="margin:12px 0 4px"><div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><button class="btn sm ghost" data-act="rsNav" data-k="-1" aria-label="Previous ${R_.m}">◀</button><b style="font-size:17px;min-width:0;white-space:nowrap">${esc(R_.m==='day'?R_.dayLabel:R_.label)}</b><button class="btn sm ghost" data-act="rsNav" data-k="1" aria-label="Next ${R_.m}"${R_.isNow?' disabled':''}>▶</button></div>${R_.isNow?`<span class="small mute">${R_.m==='day'?'Today so far':'So far'}</span>`:`<button class="btn sm link" data-act="rsNow">${nowLbl}</button>`}</div>`;
+ if(!db)return head+`<div class="empty">Storage is not available here.</div></section>`;if(rp&&rp.err)return head+`<div class="empty">${esc(rp.err)}</div></section>`;
+ if(!rp||R_.weeks.some(w=>!(w in rp.cache)))return head+`<div class="empty">Loading…</div></section>`;
+ const o=sumData(R_);const pct=(a)=>o.rev?`${Math.round(a/o.rev*100)}% of revenue`:'';
+ const box=(k,label,val,sub,tip,cls='')=>`<div class="sbox ${cls}" tabindex="0" role="group" aria-label="${esc(label)}: ${esc(val)}. ${esc(tip)}" data-tip="${esc(tip)}"><span class="sl">${label}</span><b class="sv">${val}</b><span class="ss">${sub}</span></div>`;
+ const boxes=[box('rev','Total revenue',usd(o.rev),`${hrs(o.hrs)} of client work`,'What clients are billed: hourly bid rate × hours logged, plus milestone amounts (the weekly amount spread over 7 days). Speak2Connect hours are not included.'),
+  box('fee','Upwork fee',usd(o.fee),pct(o.fee)||'–','Upwork’s cut of the revenue, using each contract’s Upwork fee %.'),
+  box('agent','Agent salary',usd(o.agent),`${o.nAgents} agent${o.nAgents===1?'':'s'} · ${pct(o.agent)||'–'}`,'What agents earn for client work: hours × their pay rate (weekend rates included; PHP rates converted at the current exchange rate). Speak2Connect hours are not included.'),
+  box('mgr',"Managers' salary",usd(o.mgr),`${hrs(o.mgrH)} · ${o.nMgr} manager${o.nMgr===1?'':'s'}`,"Managers' pay for Speak2Connect time: paid up to 40 hours a week, plus overtime once payroll approves it."),
+  box('net','Net profit',usd(o.net),'Revenue − fee − salaries','What is left after the Upwork fee, agent salary and managers’ salary are taken out of revenue.',o.net<0?'neg':'pos'),
+  box('margin','Profit margin',o.margin==null?'–':o.margin+'%','of revenue','Net profit as a share of total revenue. Higher is better.',o.net<0?'neg':'')].join('');
+ const when=R_.m==='day'?(R_.isNow?'Today':`On ${new Date(R_.from+'T00:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}`):R_.m==='week'?(R_.isNow?'This week so far':`In the week of ${fmtD(R_.from)}`):(R_.isNow?'This month so far':`In ${R_.label}`);
+ const line=o.rev||o.agent||o.mgr?`${when}, clients were billed <b>${usd(o.rev)}</b>. After the Upwork fee (${usd(o.fee)}), agent salary (${usd(o.agent)}) and managers' salary (${usd(o.mgr)}), <b>net profit is ${usd(o.net)}</b>${o.margin!=null?` (${o.margin}% of revenue)`:''}.`:`${when}, no hours were logged yet.`;
+ const notes=[o.noBill?`${hrs(o.noBill)} on contracts with no client billing rate, so they add no revenue.`:'',o.noRate?`${hrs(o.noRate)} with no pay rate set, so they add no salary.`:'',o.noFx?'Set the exchange rate under Payslips so PHP pay rates can be counted.':''].filter(Boolean);
+ const ppl=Object.values(o.people).sort((a,b)=>b.pay-a.pay);
+ const list=ppl.length?`<details class="slist"><summary>Salary by person (${ppl.length})</summary><div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th class="n">Hours</th><th class="n">Salary</th></tr></thead><tbody>${ppl.map(p=>`<tr><td>${esc(S.people[p.pid]?.name||'Agent')}${vpTag(p.pid)}</td><td>${p.kind==='mgr'?`Manager (${MGR_CLIENT})`:'Agent'}</td><td class="n">${hrs(r2(p.hrs))}</td><td class="n">${usd(p.pay)}</td></tr>`).join('')}</tbody><tfoot><tr><th colspan="2">Total salaries</th><th class="n">${hrs(r2(o.hrs+o.mgrH))}</th><th class="n">${usd(o.agent+o.mgr)}</th></tr></tfoot></table></div></details>`:'';
+ return head+`<p class="sline">${line}</p><div class="sboxes">${boxes}</div>${notes.length?`<p class="small mute" style="margin:10px 0 0">${notes.map(esc).join(' ')}</p>`:''}${list}</section>`}
 function reportsHTML(){const P=repPeriods();const rp=ui.rp;const opts=P.mode==='week'?[[8,'Last 8 weeks'],[12,'Last 12 weeks'],[26,'Last 26 weeks'],[52,'Last 52 weeks']]:[[6,'Last 6 months'],[12,'Last 12 months'],[24,'Last 24 months']];
  const head=`<section class="card"><div class="row sp"><div><h2>Reports</h2><p class="mute small">Revenue is what clients are billed (hourly rate × hours logged, or the weekly milestone). Income is revenue after the Upwork fee. Profit is income minus agent pay, worked out from timesheet hours and each agent's rate (PHP converted at the current exchange rate; manager overtime counts only once approved). All amounts in USD.</p></div><button class="btn ghost sm" data-act="rpRefresh">Refresh</button></div>
  <div class="row"><div class="subtabs" role="tablist" aria-label="Group by" style="margin:0">${[['week','By week'],['month','By month']].map(([k,l])=>`<button role="tab" data-act="rpMode" data-k="${k}" aria-selected="${P.mode===k}">${l}</button>`).join('')}</div>
@@ -1065,7 +1121,7 @@ function reportsHTML(){const P=repPeriods();const rp=ui.rp;const opts=P.mode==='
  <section class="card"><h3>Profit</h3><p class="mute small">Income after the Upwork fee minus agent pay. Bars below the line are a loss.</p>${barChart({labels,tips,fmt:usd,series:[{name:'Profit',color:'var(--s3)',values:V('prof')}]})}</section>
  <section class="card"><h3>Contracts</h3><p class="mute small">New contracts by start date and ended contracts by end date.</p>${barChart({labels,tips,int:1,fmt:v=>String(v),series:[{name:'New contracts',color:'var(--s1)',values:V('nw')},{name:'Ended contracts',color:'var(--s2)',values:V('en')}]})}</section>
  <div class="row sp"><span class="small mute">Hover over or tap a bar for exact amounts.</span><button class="btn ghost sm" data-act="rpTable">${ui.rpTable?'Hide table':'Show as table'}</button></div>${tbl}</div>`}
-let rpW=innerWidth<700;addEventListener('resize',()=>{const w=innerWidth<700;if(w!==rpW){rpW=w;if(ui.atab==='reports'&&$('#rpList'))paint('rpList',reportsHTML())}});
+let rpW=innerWidth<700;addEventListener('resize',()=>{const w=innerWidth<700;if(w!==rpW){rpW=w;if(ui.atab==='reports'&&$('#rpList'))paint('rpList',sumHTML()+reportsHTML())}});
 document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('.chart .hit');const tp=document.getElementById('rpTip');if(!tp)return;if(!h){tp.hidden=true;return}tp.innerHTML=h.dataset.tip;tp.hidden=false;const r=tp.getBoundingClientRect();const x=Math.min(Math.max(8,e.clientX-r.width/2),innerWidth-r.width-8);let y=e.clientY-r.height-16;if(y<8)y=e.clientY+16;tp.style.left=x+'px';tp.style.top=y+'px'});
 document.addEventListener('mousemove',e=>{if(e.pointerType==='touch')return;const tp=document.getElementById('rpTip');if(!tp)return;const h=e.target.closest&&e.target.closest('.chart .hit');if(!h){tp.hidden=true;return}
  tp.innerHTML=h.dataset.tip;tp.hidden=false;const r=tp.getBoundingClientRect();let x=e.clientX+14,y=e.clientY+14;if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;if(y+r.height>innerHeight-8)y=e.clientY-r.height-14;tp.style.left=x+'px';tp.style.top=y+'px'});
