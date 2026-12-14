@@ -101,6 +101,7 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 .rtog{display:inline-flex;padding:2px;border-radius:999px;border:1px solid var(--line);background:var(--panel);gap:2px;flex:0 0 auto}
 .rtog button{border:0;background:none;font:600 12px/1 Inter,system-ui,sans-serif;color:var(--mute);padding:5px 9px;border-radius:999px;cursor:pointer}
 .rtog button[aria-pressed=true]{background:#14b8a6;color:#05261f}.rtog button:focus-visible{outline:2px solid #14b8a6;outline-offset:1px}
+.teams{display:grid;gap:14px;margin-top:10px}.team{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg)}.team-h{margin-bottom:6px}.team .ttot td{border-top:2px solid var(--line);background:rgba(20,184,166,.06)}@media(max-width:600px){.team .ttot td{border-top:0}.team .ttot tr{border-top:2px solid var(--line)}}
 .sline{font-size:16px;line-height:1.55;margin:10px 0 14px}
 .sboxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media(max-width:700px){.sboxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sbox{position:relative;display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--bg);cursor:help;outline:none}
@@ -666,10 +667,32 @@ async function addHSave(){const a=ui.addH,w=ui.aweek,err=$('#ahErr');const fail=
  ui.busy=false;if(!ok)return fail('Some days could not be saved. Check your connection and try again.');
  if(ch.some(c=>ckey(c[0])===ckey(MGR_CLIENT)))otCheck(a.pid,w);const net=r2(ch.reduce((t,c)=>t+c[2]-c[3],0));
  toast(`Saved ${ch.length} day${ch.length===1?'':'s'} for ${p.name}: ${net>=0?'+':'−'}${hrs(Math.abs(net))} this week`);closeModal();renderData()}
-function adminTsHTML(){const w=ui.aweek;const es=entries().filter(e=>inWeek(e,w));const fs=people('freelancer');const by={};es.forEach(e=>(by[e.pid]=by[e.pid]||[]).push(e));
+// ---- Timesheets subtabs: By agent | Teams. A team = a client with 2+ current agents (active contracts, active agents).
+const tsSubTabs=()=>`<div class="subtabs" role="tablist" aria-label="Timesheet view" style="margin:12px 0 0">${[['agents','By agent'],['teams','Teams']].map(([k,l])=>`<button role="tab" data-act="tsSub" data-k="${k}" aria-selected="${(ui.tsSub||'agents')===k}">${l}</button>`).join('')}</div>`;
+function teamsList(){const by={};Object.values(S.contracts||{}).forEach(c=>{if(c.status==='ended'||isS2C(c.client))return;const p=S.people[c.pid];if(!p||p.status==='inactive')return;
+ const k=ckey(c.client);const t=by[k]=by[k]||{client:c.client,k,pids:new Set()};t.pids.add(c.pid)});return Object.values(by).filter(t=>t.pids.size>=2).sort((a,b)=>a.client.localeCompare(b.client))}
+function teamsHTML(){const w=ui.aweek;const prev=!!ui.tsPrev,n=+ui.tsPrevN||4;const pw=prev?[...Array(n)].map((_,i)=>addD(w,-7*(i+1))):[];if(prev)needWeeks(pw);
+ const rp=ui.rp;const loading=prev&&(!rp||pw.some(x=>!(x in rp.cache)));const hOf=(es,pid,k)=>r2(es.filter(e=>e.pid===pid&&ckey(e.client)===k).reduce((a,e)=>a+(+e.hours||0),0));
+ const cur=entries().filter(e=>inWeek(e,w));const past=x=>Object.values((rp&&rp.cache[x])||{}).filter(e=>inWeek(e,x));const ts=teamsList();
+ const head=`<section class="card"><div class="row sp"><div><h2>Teams</h2><p class="mute small">Clients with 2 or more agents on an active contract, and each agent's hours for that client.</p></div><div class="row" style="gap:10px"><button class="btn sm bulge deep" data-act="addH">+ Add hours</button>${wkNav('aweek')}</div></div>${tsSubTabs()}
+ <div class="row sp" style="margin:14px 0 4px"><span class="small mute">${ts.length} team${ts.length===1?'':'s'} · week of ${esc(fmtD(w))} – ${esc(fmtDY(addD(w,6)))}</span>
+ <span class="row" style="gap:10px"><label class="row small" style="gap:6px;flex-wrap:nowrap"><input type="checkbox" id="tsPrev"${prev?' checked':''}> Show previous weeks</label>${prev?`<select id="tsPrevN" style="width:auto" aria-label="How many previous weeks">${[4,8,12].map(x=>`<option value="${x}"${n===x?' selected':''}>${x} weeks</option>`).join('')}</select>`:''}</span></div>`;
+ if(!ts.length)return head+`<div class="empty">No teams yet. A team shows up here when 2 or more agents have an active contract with the same client.</div></section>`;
+ if(loading)return head+`<div class="empty">Loading previous weeks…</div></section>`;
+ const cols=`<th class="n">This week</th>${pw.map(x=>`<th class="n">${esc(fmtD(x).split(', ')[1]||fmtD(x))}</th>`).join('')}${prev?'<th class="n">Weekly avg</th>':''}`;
+ const cards=ts.map(t=>{const pids=[...t.pids].sort((a,b)=>(S.people[a]?.name||'').localeCompare(S.people[b]?.name||''));const pcache=pw.map(past);
+  const rows=pids.map(pid=>{const h=hOf(cur,pid,t.k);const ph=pcache.map(es=>hOf(es,pid,t.k));const avg=ph.length?r2(ph.reduce((a,b)=>a+b,0)/ph.length):0;const p=S.people[pid]||{};
+   return`<tr><td data-l="Agent"><span class="row" style="gap:8px;flex-wrap:nowrap">${avatarHTML(p,'xs')}<button class="btn link" style="padding:0;min-height:0;font-weight:700;text-align:left" data-act="teamOpen" data-id="${esc(pid)}">${esc(p.name||'Agent')}</button>${vpTag(pid)}${p.isManager?'<span class="badge acc">Manager</span>':''}</span></td>
+   <td class="n" data-l="This week">${h?`<b>${hrs(h)}</b>`:'<span class="mute">0 h</span>'}</td>${ph.map((x,i)=>`<td class="n" data-l="${esc(fmtD(pw[i]))}">${x?hrs(x):'<span class="mute">–</span>'}</td>`).join('')}${prev?`<td class="n" data-l="Weekly avg">${hrs(avg)}</td>`:''}</tr>`}).join('');
+  const tot=r2(pids.reduce((a,pid)=>a+hOf(cur,pid,t.k),0));const ptot=pcache.map(es=>r2(pids.reduce((a,pid)=>a+hOf(es,pid,t.k),0)));const pavg=ptot.length?r2(ptot.reduce((a,b)=>a+b,0)/ptot.length):0;
+  return`<div class="team"><div class="row sp team-h"><div><b style="font-size:17px">${esc(t.client)}</b> <span class="small mute">· ${pids.length} agents</span></div><span><span class="small mute">This week </span><b>${hrs(tot)}</b></span></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Agent</th>${cols}</tr></thead><tbody>${rows}</tbody><tbody class="ttot"><tr><td data-l="Team"><b>Team total</b></td><td class="n" data-l="This week"><b>${hrs(tot)}</b></td>${ptot.map((x,i)=>`<td class="n" data-l="${esc(fmtD(pw[i]))}"><b>${hrs(x)}</b></td>`).join('')}${prev?`<td class="n" data-l="Weekly avg"><b>${hrs(pavg)}</b></td>`:''}</tr></tbody></table></div></div>`}).join('');
+ return head+`<div class="teams">${cards}</div></section>`}
+function adminTsHTML(){if(ui.tsSub==='teams')return teamsHTML();return adminTsAgentsHTML()}
+function adminTsAgentsHTML(){const w=ui.aweek;const es=entries().filter(e=>inWeek(e,w));const fs=people('freelancer');const by={};es.forEach(e=>(by[e.pid]=by[e.pid]||[]).push(e));
  const ids=Object.keys(by).sort((a,b)=>(S.people[a]?.name||'').localeCompare(S.people[b]?.name||''));const tot=es.reduce((s,e)=>s+(+e.hours||0),0);
  const missing=noHoursAgents(w,es);
- return`<section class="card"><div class="row sp"><div><h2>Weekly timesheets</h2><p class="mute small">Click an agent to see each submission, then click a submission to open it.</p></div><div class="row" style="gap:10px"><button class="btn sm bulge deep" data-act="addH">+ Add hours</button><button class="btn sm bulge" data-act="cmpPick">Compare with Upwork CSV</button><input type="file" id="cmpFile" accept=".csv,text/csv" hidden>${wkNav('aweek')}</div></div>
+ return`<section class="card"><div class="row sp"><div><h2>Weekly timesheets</h2><p class="mute small">Click an agent to see each submission, then click a submission to open it.</p></div><div class="row" style="gap:10px"><button class="btn sm bulge deep" data-act="addH">+ Add hours</button><button class="btn sm bulge" data-act="cmpPick">Compare with Upwork CSV</button><input type="file" id="cmpFile" accept=".csv,text/csv" hidden>${wkNav('aweek')}</div></div>${tsSubTabs()}
  <div class="stats"><div class="stat"><span>Agents who submitted</span><b>${ids.length}</b></div><div class="stat"><span>Total hours</span><b>${hrs(tot)}</b></div><div class="stat"><span>Entries</span><b>${es.length}</b></div></div>
  ${cmpHTML()}
  ${ids.length?`<div class="scroll"><table><thead><tr><th>Agent</th>${DAYS.map((d,i)=>`<th class="n">${d}<br><span class="small">${pd(addD(w,i)).getDate()}</span></th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
@@ -874,6 +897,7 @@ const ACT={
  addHRow:()=>{const a=ui.addH;const used=new Set(a.rows.map(r=>ckey(r.client)));const c=addHClients(a.pid,ui.aweek).find(x=>!used.has(ckey(x)));if(!c)return;a.rows.push({client:c,fixed:false});addHPaint();setTimeout(()=>$(`[data-ahsel="${a.rows.length-1}"]`)?.focus(),0)},
  addHRm:d=>{const a=ui.addH;const r=a.rows[+d.k];if(!r||r.fixed)return;Object.keys(a.vals).filter(k=>k.startsWith(ckey(r.client)+'|')).forEach(k=>delete a.vals[k]);a.rows.splice(+d.k,1);addHPaint()},
  addHSave:()=>{if(!ui.busy)addHSave()},
+ tsSub:d=>{ui.tsSub=d.k;renderData()},teamOpen:d=>{ui.tsSub='agents';renderData();ACT.cmpOpen(d)},
  cmpPick:()=>{const i=$('#cmpFile');if(i){i.value='';i.click()}},cmpClose:()=>{ui.cmp=null;renderData()},cmpCsv:()=>cmpDownload(),cmpWeek:()=>{if(ui.cmp&&ui.cmp.from){ui.aweek=wkStart(ui.cmp.from);render()}},
  cmpOpen:d=>{ui.expanded[d.id]=true;renderData();setTimeout(()=>{const r=document.querySelector(`#atList tr[data-act=expand][data-id="${CSS.escape(d.id)}"]`);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1600)}},50)},
  expand:d=>{ui.expanded[d.id]=!ui.expanded[d.id];renderData()},
@@ -1028,7 +1052,7 @@ function needWeeks(ws){if(!db)return;const rp=ui.rp=ui.rp||{cache:{},busy:new Se
  const miss=[...new Set(ws)].filter(w=>!(w in rp.cache)&&!rp.busy.has(w));if(!miss.length)return;miss.forEach(w=>rp.busy.add(w));
  Promise.all(miss.map(w=>col('timesheets').where('wk','==',w).get().then(q=>{const o={};q.docs.forEach(d=>{o[d.id]=d.data()});rp.cache[w]=o})))
   .catch(e=>{console.error('report',e);rp.err='Could not load timesheets for this report. Click Refresh to try again.'})
-  .finally(()=>{miss.forEach(w=>rp.busy.delete(w));if(ui.rp===rp)renderData()})}
+  .finally(()=>{miss.forEach(w=>rp.busy.delete(w));if(ui.rp===rp){renderData();if(ui.atab==='timesheets'&&ui.tsSub==='teams'&&$('#atList'))cmpRepaint()}})}
 const numSet=v=>v!=null&&v!==''&&isFinite(+v);
 function repData(P){const fx=+S.settings.fx||0;const cts=Object.values(S.contracts||{});const z=()=>Object.fromEntries(P.keys.map(k=>[k,0]));
  const o={rev:z(),inc:z(),pay:z(),prof:z(),nw:z(),en:z(),hrs:z(),noBill:0,noFee:new Set(),noFx:false,noRate:0};
@@ -1306,6 +1330,8 @@ document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='cmpFile'&&t.files&&t.files[0]){loadCmp(t.files[0]);return}
  if(t.dataset&&t.dataset.cmpSt!=null&&ui.cmp){const k=t.dataset.cmpSt;ui.cmp.over={...(ui.cmp.over||{})};if(t.value==='__reset'||!t.value)delete ui.cmp.over[k];else ui.cmp.over[k]=t.value;cmpRepaint();return}
  if(t.id==='cmpSort'&&ui.cmp){ui.cmp.sort=t.value;cmpRepaint('#cmpSort');return}
+ if(t.id==='tsPrev'){ui.tsPrev=t.checked;cmpRepaint('#tsPrev');return}
+ if(t.id==='tsPrevN'){ui.tsPrevN=+t.value;cmpRepaint('#tsPrevN');return}
  if(t.id==='cmpOnly'&&ui.cmp){ui.cmp.only=t.checked;cmpRepaint('#cmpOnly');return}
  if(t.dataset&&t.dataset.cmpLink!=null&&ui.cmp&&t.value){const k=t.dataset.cmpLink;ui.cmp.map={...ui.cmp.map,[k]:t.value};cmpRepaint();
   W(()=>db.doc('settings/csvMap').set({map:ui.cmp.map,updatedAt:Date.now()}),`Linked to ${S.people[t.value]?.name||'agent'}. This will be remembered for future CSVs.`);return}
