@@ -1,11 +1,11 @@
 name: Monday timesheet reminder
 
-# Every Monday at 8:00 AM Philippine time (UTC+8), which is Monday 00:00 UTC.
-# Queued at 23:50 UTC Sunday (7:50 AM PH) because GitHub often starts scheduled runs late;
-# the script then waits until exactly 8:00 AM PH time before posting.
+# Every Monday at 1:00 AM Philippine time (UTC+8), which is Sunday 17:00 UTC.
+# Queued at 16:50 UTC Sunday (12:50 AM PH Monday) because GitHub often starts scheduled runs late;
+# the script then waits until exactly 1:00 AM PH time before posting.
 on:
   schedule:
-    - cron: '50 23 * * 0'
+    - cron: '50 16 * * 0'
   workflow_dispatch:
     inputs:
       dry_run:

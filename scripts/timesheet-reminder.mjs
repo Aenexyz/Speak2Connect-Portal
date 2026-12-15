@@ -1,9 +1,9 @@
 // Monday timesheet reminder for the Speak2Connect Portal.
-// Run every Monday by .github/workflows/timesheet-reminder.yml (8:00 AM Philippine time).
+// Run every Monday by .github/workflows/timesheet-reminder.yml (1:00 AM Philippine time).
 // Reads last week's timesheets from Firebase and posts to the "Timesheet reminders" Discord webhook
 // saved in the portal (Discord settings). Lists agents with an active contract who logged no hours.
 //
-//   node scripts/timesheet-reminder.mjs             post now (waits until 8:00 AM PH time if started early)
+//   node scripts/timesheet-reminder.mjs             post now (waits until 1:00 AM PH time if started early)
 //   node scripts/timesheet-reminder.mjs --dry-run   print the message instead of posting
 //   WEEK=2026-11-30 node scripts/...               use a specific week (its Monday)
 
@@ -13,7 +13,7 @@ const DRY = process.argv.includes('--dry-run');
 const NO_WAIT = process.argv.includes('--no-wait') || DRY;
 const PORTAL_URL = 'https://portal.speak-2-connect.com';
 const PH_OFFSET = 8 * 3600e3; // Philippine time is UTC+8 all year
-const WEEK_HOURS_TARGET = '08:00';
+const WEEK_HOURS_TARGET = '01:00';
 
 const cfgText = fs.readFileSync(new URL('../firebase-config.js', import.meta.url), 'utf8');
 const pick = k => (cfgText.match(new RegExp(k + '\\s*:\\s*"([^"]+)"')) || [])[1];
@@ -26,14 +26,14 @@ const fmt = (s, o) => new Date(s + 'T00:00:00Z').toLocaleDateString('en-US', { t
 const fmtD = s => fmt(s, { weekday: 'short', month: 'short', day: 'numeric' });
 const fmtDY = s => fmt(s, { month: 'short', day: 'numeric', year: 'numeric' });
 
-// Wait until 8:00 AM Philippine time if the scheduled run started early (GitHub runs are queued from 7:50).
-async function waitFor8() {
+// Wait until 1:00 AM Philippine time if the scheduled run started early (GitHub runs are queued from 12:50 AM).
+async function waitForPost() {
   if (NO_WAIT) return;
   const ph = new Date(Date.now() + PH_OFFSET);
   const [h, m] = WEEK_HOURS_TARGET.split(':').map(Number);
   const target = Date.UTC(ph.getUTCFullYear(), ph.getUTCMonth(), ph.getUTCDate(), h, m) - PH_OFFSET;
   const ms = target - Date.now();
-  if (ms > 0 && ms < 30 * 60e3) { console.log(`Waiting ${Math.round(ms / 1000)} s until 8:00 AM PH time…`); await new Promise(r => setTimeout(r, ms)); }
+  if (ms > 0 && ms < 30 * 60e3) { console.log(`Waiting ${Math.round(ms / 1000)} s until 1:00 AM PH time…`); await new Promise(r => setTimeout(r, ms)); }
 }
 
 function lastWeekStart() {
@@ -106,7 +106,7 @@ function message(w, names) {
 }
 
 async function main() {
-  await waitFor8();
+  await waitForPost();
   const w = lastWeekStart();
   await signIn();
   const [people, contracts, ts, discord] = await Promise.all([list('people'), list('contracts'), timesheetsForWeek(w), getDoc('settings/discord')]);
