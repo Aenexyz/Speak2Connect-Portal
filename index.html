@@ -571,7 +571,7 @@ async function loadCmp(file){let txt='';try{txt=(await file.text()).replace(/^ï»
   if(!from)from=toISO(r[iF]);if(!to)to=toISO(r[iT])}
  if(!Object.keys(ag).length)return toast('No agent names found in column C of that file.');
  let map={};try{const g=await db.doc('settings/csvMap').get();if(g.exists)map=g.data().map||{}}catch(e){}
- ui.cmp={file:file.name,from,to,rows:Object.values(ag),map,blank,bad,only:false};
+ ui.cmp={file:file.name,from,to,rows:Object.values(ag),map,blank,bad,only:false,sort:'status'};
  if(from&&wkStart(from)!==ui.aweek){ui.aweek=wkStart(from);toast(`Showing the week of ${fmtDY(ui.aweek)} to match the CSV.`)}
  render();setTimeout(()=>$('#cmpPanel')?.scrollIntoView({block:'start',behavior:'smooth'}),50)}
 function cmpMatch(r,fs,map){if(map[r.key]&&S.people[map[r.key]])return{pid:map[r.key],how:'linked'};const n=normName(r.name);
