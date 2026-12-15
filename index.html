@@ -224,6 +224,7 @@ const wkStart=s=>addD(s,-((pd(s).getDay()+6)%7));
 const fmtD=s=>pd(s).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
 const fmtDY=s=>pd(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
 const fmtWk=s=>`${pd(s).toLocaleDateString('en-US',{month:'short',day:'numeric'})} – ${fmtDY(addD(s,6))}`;
+const phAt=ms=>{const d=new Date(ms+8*3600e3);return{date:d.toISOString().slice(0,10),time:d.toISOString().slice(11,16)}};// Philippine time (UTC+8) for a timestamp, whatever the device's time zone
 const fmtT=t=>{if(!t)return'—';let[h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return `${h}:${pad(m||0)} ${ap}`};
 const mins=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return isNaN(h)?null:h*60+(m||0)};
 const span=(a,b)=>{const x=mins(a),y=mins(b);if(x==null||y==null)return 0;let d=y-x;if(d<=0)d+=1440;return d};
@@ -923,7 +924,7 @@ const ACT={
   const ok=await discord(d.k,`✅ Test message from the Speak2Connect Portal (${nm} channel)`,v);toast(ok?'Test message sent. Check your Discord channel.':'Could not send from this page.')},
  mgrTag:async d=>{const p=S.people[d.id];if(!p)return;if(p.isManager&&p.clock){toast(`${p.name} is clocked in. Clock them out first.`);return}await W(()=>col('people').doc(d.id).update({isManager:!p.isManager}),p.isManager?`${p.name} is no longer a manager`:`${p.name} tagged as manager`);if(ui.modal)paint('modalBody',modalBody())},
  mgrAdd:async()=>{const id=($('#mgPick')||{}).value;if(!id){toast('Choose an agent first.');return}const p=S.people[id];await W(()=>col('people').doc(id).update({isManager:true}),`${p.name} tagged as manager`)},
- clockIn:async()=>{const p=S.people[sess.fid];if(!p||!p.isManager)return;if(p.clock){toast('Already clocked in.');return}const d=new Date();if(await W(()=>col('people').doc(sess.fid).update({clock:{inAt:d.getTime(),inDate:ds(d),inTime:hhmm(d)}}),`Clocked in at ${fmtT(hhmm(d))}`))discord('timein',`🟢 **${p.name}** clocked in as manager at ${fmtT(hhmm(d))}, ${fmtD(ds(d))}`)},
+ clockIn:async()=>{const p=S.people[sess.fid];if(!p||!p.isManager)return;if(p.clock){toast('Already clocked in.');return}const t=Date.now(),x=phAt(t);if(await W(()=>col('people').doc(sess.fid).update({clock:{inAt:t,inDate:x.date,inTime:x.time}}),`Clocked in at ${fmtT(x.time)} Philippine time`))discord('timein',`🟢 **${p.name}** clocked in as manager at ${fmtT(x.time)} PHT, ${fmtD(x.date)}`)},
  clockOut:async()=>{if(ui.busy)return;ui.busy=true;try{await clockOut(sess.fid,false)}finally{ui.busy=false}},
  clockOutAdmin:async d=>{if(ui.busy)return;ui.busy=true;try{await clockOut(d.id,true)}finally{ui.busy=false}},
  tagVP:async d=>{if(!isPayroll())return;await toggleTag(d.id,'vp');if(ui.modal)paint('modalBody',modalBody());renderData()},
@@ -1294,16 +1295,16 @@ const isS2C=c=>{const k=String(c||'').toLowerCase().replace(/[^a-z0-9]+/g,'');re
 const hhmm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const durTxt=ms=>{const m=Math.max(0,Math.floor(ms/60000));const h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
 function mgrBarHTML(p){if(!p||!p.isManager)return'';const c=p.clock;
- return`<div class="mgrbar${c?' on':''}"><div class="row" style="gap:12px"><span class="dot" aria-hidden="true"></span><div><b>Manager time</b><div class="small">${c?`Clocked in since ${fmtT(c.inTime)} · ${fmtD(c.inDate)} · <span id="clkEl">${durTxt(Date.now()-c.inAt)}</span>`:'You are not clocked in. Time is logged to your timesheet under Speak2Connect.'}</div></div></div>
+ return`<div class="mgrbar${c?' on':''}"><div class="row" style="gap:12px"><span class="dot" aria-hidden="true"></span><div><b>Manager time</b><div class="small">${c?`Clocked in since ${fmtT(phAt(c.inAt).time)} PHT · ${fmtD(phAt(c.inAt).date)} · <span id="clkEl">${durTxt(Date.now()-c.inAt)}</span>`:'You are not clocked in. Time is logged to your timesheet under Speak2Connect.'}</div></div></div>
  ${c?`<button class="btn" data-act="clockOut" data-id="${esc(sess.fid)}">Clock out</button>`:`<button class="btn acc" data-act="clockIn">Clock-in as manager</button>`}</div>`}
 async function clockOut(pid,admin){const p=S.people[pid];const c=p&&p.clock;if(!c){toast('Not clocked in.');return}
  const mins=Math.round((Date.now()-c.inAt)/60000);
  const byA=admin?` (clocked out by ${sess.admin&&sess.admin.name||'admin'})`:'';
- if(mins<1){if(await W(()=>col('people').doc(pid).update({clock:null}),'Clocked out. Less than a minute, so nothing was logged.'))discord('timein',`⚪ **${p.name}** - clocked out at ${fmtT(c.inTime)} - total 0 min${byA}`);return}
- const [h0,m0]=c.inTime.split(':').map(Number);const outM=(h0*60+m0+mins)%1440;const timeOut=`${pad(Math.floor(outM/60))}:${pad(outM%60)}`;const w=wkStart(c.inDate);const now=Date.now();
- const entry={pid,pname:p.name||'',client:MGR_CLIENT,date:c.inDate,wk:w,pw:pid+'|'+w,timeIn:c.inTime,timeOut,breakMin:0,hours:r2(mins/60),source:'manager-clock',createdAt:now,updatedAt:now,...(admin?{clockedOutBy:sess.admin&&sess.admin.name||'admin'}:{})};
+ if(mins<1){if(await W(()=>col('people').doc(pid).update({clock:null}),'Clocked out. Less than a minute, so nothing was logged.'))discord('timein',`⚪ **${p.name}** - clocked out at ${fmtT(phAt(Date.now()).time)} PHT - total 0 min${byA}`);return}
+ const pin=phAt(c.inAt),pout=phAt(c.inAt+mins*60000);const inDate=pin.date,inTime=pin.time,timeOut=pout.time;const w=wkStart(inDate);const now=Date.now();
+ const entry={pid,pname:p.name||'',client:MGR_CLIENT,date:inDate,wk:w,pw:pid+'|'+w,timeIn:inTime,timeOut,breakMin:0,hours:r2(mins/60),source:'manager-clock',createdAt:now,updatedAt:now,...(admin?{clockedOutBy:sess.admin&&sess.admin.name||'admin'}:{})};
  if(!await W(()=>col('timesheets').add(entry)))return;
- if(await W(()=>col('people').doc(pid).update({clock:null}),`Clocked out: ${durTxt(mins*60000)} logged to ${admin?(p.name||'their')+"'s":'your'} timesheet`))discord('timein',`🔴 **${p.name}** - clocked out at ${fmtT(timeOut)}${timeOut<c.inTime?` (${fmtD(addD(c.inDate,1))})`:''} - total ${durTxt(mins*60000)} (${hrs(r2(mins/60))})${byA}`);
+ if(await W(()=>col('people').doc(pid).update({clock:null}),`Clocked out: ${durTxt(mins*60000)} logged to ${admin?(p.name||'their')+"'s":'your'} timesheet`))discord('timein',`🔴 **${p.name}** - clocked in ${fmtT(inTime)} PHT, ${fmtD(inDate)} - clocked out ${fmtT(timeOut)} PHT${pout.date!==inDate?`, ${fmtD(pout.date)}`:''} - total ${durTxt(mins*60000)} (${hrs(r2(mins/60))})${byA}`);
  otCheck(pid,w);
  if(!admin&&!(S.clients||{})[ckey(MGR_CLIENT)])await W(()=>col('clients').doc(ckey(MGR_CLIENT)).set({name:MGR_CLIENT}))}
 // ---- Manager overtime: Speak2Connect hours are capped at 40 a week. Hours over 40 count as overtime only when 1 h or more,
@@ -1334,7 +1335,7 @@ function managersHTML(){const all=people('freelancer');const ms=all.filter(p=>p.
  <div class="row"><select id="mgPick" style="flex:1 1 240px;width:auto"><option value="">Choose an agent to tag as manager…</option>${others.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><button class="btn acc" data-act="mgrAdd">Tag as manager</button></div>
  ${(()=>{const pn=ms.filter(p=>otOf(p.id,w).pending);return pn.length?`<div class="notice small" role="status"><div><b>${pn.length} manager${pn.length===1?' has':'s have'} overtime waiting for approval this week:</b> ${pn.map(p=>esc(p.name)).join(', ')}.${isPayroll()?'':' Payroll approves overtime.'}</div></div>`:''})()}
  ${ms.length?`<div class="scroll"><table class="stack"><thead><tr><th>Manager</th><th>Status</th><th class="n">Hours this week</th><th class="n">Overtime (over ${OT_CAP} h)</th><th class="n">Paid hours</th><th class="n">Actions</th></tr></thead><tbody>${ms.map(p=>{const c=p.clock;return`<tr><td><span class="row" style="gap:10px;flex-wrap:nowrap">${avatarHTML(p,'xs')}<button class="btn link" style="padding:0;font-weight:600;min-height:0" data-act="openAgent" data-id="${esc(p.id)}">${esc(p.name)}</button></span></td>
- <td>${c?`<span class="badge ok">● Clocked in</span> <span class="small mute">since ${fmtT(c.inTime)}, ${fmtD(c.inDate)} · ${durTxt(Date.now()-c.inAt)}</span>`:'<span class="badge">Off</span>'}</td><td class="n">${hrs(hrsOf(p.id))}</td><td class="n">${otCell(p,w)}</td><td class="n">${(o=>o.pending?`${hrs(o.paid)}<div class="small mute">until approved</div>`:hrs(o.paid))(otOf(p.id,w))}</td>
+ <td>${c?`<span class="badge ok">● Clocked in</span> <span class="small mute">since ${fmtT(phAt(c.inAt).time)} PHT, ${fmtD(phAt(c.inAt).date)} · ${durTxt(Date.now()-c.inAt)}</span>`:'<span class="badge">Off</span>'}</td><td class="n">${hrs(hrsOf(p.id))}</td><td class="n">${otCell(p,w)}</td><td class="n">${(o=>o.pending?`${hrs(o.paid)}<div class="small mute">until approved</div>`:hrs(o.paid))(otOf(p.id,w))}</td>
  <td class="n nowrap">${c?`<button class="btn sm link" data-act="clockOutAdmin" data-id="${esc(p.id)}">Clock out now</button>`:''}<button class="btn sm link danger" data-act="mgrTag" data-id="${esc(p.id)}">Remove tag</button></td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">No managers yet. Choose an agent above to tag them as a manager.</div>`}</section>`}
 setInterval(()=>{const el=$('#clkEl');const p=S.people[sess.fid];if(el&&p&&p.clock)el.textContent=durTxt(Date.now()-p.clock.inAt);if(view()==='admin'&&ui.atab==='managers'&&people('freelancer').some(x=>x.clock))paint('mgList',managersHTML())},30000);
 const HOOK=/^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
