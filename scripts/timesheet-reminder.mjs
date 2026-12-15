@@ -6,14 +6,17 @@
 //   node scripts/timesheet-reminder.mjs             post now (waits until 1:00 AM PH time if started early)
 //   node scripts/timesheet-reminder.mjs --dry-run   print the message instead of posting
 //   WEEK=2026-11-30 node scripts/...               use a specific week (its Monday)
+//   node scripts/timesheet-reminder.mjs --friday    Friday 10:00 PM PH reminder for THIS week, posted to the
+//                                                   "Agents channel" webhook: shows only how many agents have no hours (no names)
 
 import fs from 'node:fs';
 
 const DRY = process.argv.includes('--dry-run');
+const FRIDAY = process.argv.includes('--friday');
 const NO_WAIT = process.argv.includes('--no-wait') || DRY;
 const PORTAL_URL = 'https://portal.speak-2-connect.com';
 const PH_OFFSET = 8 * 3600e3; // Philippine time is UTC+8 all year
-const WEEK_HOURS_TARGET = '01:00';
+const WEEK_HOURS_TARGET = FRIDAY ? '22:00' : '01:00';
 
 const cfgText = fs.readFileSync(new URL('../firebase-config.js', import.meta.url), 'utf8');
 const pick = k => (cfgText.match(new RegExp(k + '\\s*:\\s*"([^"]+)"')) || [])[1];
@@ -33,7 +36,7 @@ async function waitForPost() {
   const [h, m] = WEEK_HOURS_TARGET.split(':').map(Number);
   const target = Date.UTC(ph.getUTCFullYear(), ph.getUTCMonth(), ph.getUTCDate(), h, m) - PH_OFFSET;
   const ms = target - Date.now();
-  if (ms > 0 && ms < 30 * 60e3) { console.log(`Waiting ${Math.round(ms / 1000)} s until 1:00 AM PH time…`); await new Promise(r => setTimeout(r, ms)); }
+  if (ms > 0 && ms < 30 * 60e3) { console.log(`Waiting ${Math.round(ms / 1000)} s until ${WEEK_HOURS_TARGET} PH time…`); await new Promise(r => setTimeout(r, ms)); }
 }
 
 function lastWeekStart() {
@@ -41,7 +44,7 @@ function lastWeekStart() {
   const ph = new Date(Date.now() + PH_OFFSET);
   const today = Date.UTC(ph.getUTCFullYear(), ph.getUTCMonth(), ph.getUTCDate());
   const monday = today - ((ph.getUTCDay() + 6) % 7) * 864e5;
-  return iso(new Date(monday - 7 * 864e5));
+  return iso(new Date(monday - (FRIDAY ? 0 : 7) * 864e5)); // Friday: this week; Monday: last week
 }
 
 // ---- Firestore REST (anonymous sign-in, same as the portal)
@@ -97,6 +100,11 @@ function ctActiveIn(c, w) {
   if (c.status === 'ended') return !!(c.endDate && c.endDate >= w);
   return true;
 }
+function fridayMessage(w, n) {
+  const head = `⏰ **The week is almost over!**\nWeek of ${fmtD(w)} – ${fmtDY(addDays(w, 6))}`;
+  if (!n) return head + `\n\n✅ Everyone has logged hours this week. Please review your hours on the portal and make sure they're accurate: ${PORTAL_URL}`;
+  return head + `\n\nPlease make sure to update your timesheets on the portal before the week ends: ${PORTAL_URL}\n\n⚠️ **${n} agent${n === 1 ? ' has' : 's have'}** not logged any hours this week yet.`;
+}
 function message(w, names) {
   const head = `📋 **Timesheets are ready for review**\nWeek of ${fmtD(w)} – ${fmtDY(addDays(w, 6))} · ${PORTAL_URL}`;
   if (!names.length) return head + `\n\n✅ Every agent with an active contract logged hours in the portal.`;
@@ -110,16 +118,16 @@ async function main() {
   const w = lastWeekStart();
   await signIn();
   const [people, contracts, ts, discord] = await Promise.all([list('people'), list('contracts'), timesheetsForWeek(w), getDoc('settings/discord')]);
-  const url = discord && discord.timesheetsUrl;
+  const url = discord && (FRIDAY ? discord.agentsUrl : discord.timesheetsUrl);
   const hours = {};
   for (const e of ts) if (e.date >= w && e.date <= addDays(w, 6)) hours[e.pid] = (hours[e.pid] || 0) + (Number(e.hours) || 0);
   const names = people
     .filter(p => p.role === 'freelancer' && p.status !== 'inactive' && !(hours[p.id] > 0) && contracts.some(c => c.pid === p.id && ctActiveIn(c, w)))
     .map(p => p.name || p.email || p.id).sort((a, b) => a.localeCompare(b));
-  const content = message(w, names);
+  const content = FRIDAY ? fridayMessage(w, names.length) : message(w, names);
   console.log(`Week of ${w}: ${ts.length} timesheet entries, ${names.length} agent(s) with no hours.\n\n${content}\n`);
   if (DRY) return;
-  if (!url || !/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url)) { console.log('No timesheet reminders webhook saved in the portal (Discord settings). Nothing posted.'); return; }
+  if (!url || !/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url)) { console.log(`No ${FRIDAY ? 'agents channel' : 'timesheet reminders'} webhook saved in the portal (Discord settings). Nothing posted.`); return; }
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }) });
   if (!r.ok) throw new Error('Discord did not accept the post: ' + r.status + ' ' + await r.text());
   console.log('Posted to Discord.');
