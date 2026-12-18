@@ -1294,7 +1294,7 @@ const MGR_CLIENT='Speak2Connect';
 // True for any spelling of the internal Speak2Connect client ("Speak 2 Connect", "speak2connect", "S2C", "Speak to Connect"…).
 // ---- Payroll week (backend only): Monday 00:00 – Sunday 23:59 UTC. Time in/out are Philippine time (UTC+8),
 // so the cutoff is Monday 8:00 AM PH time. Upwork contracts (Upwork fee > 0) split a shift that crosses the cutoff;
-// outside clients (0% fee), Speak2Connect and entries without a contract count the whole shift in the week it started.
+// outside clients (0% fee), Speak2Connect and entries without a contract use the Philippine week (Mon 12:00 AM – Sun 11:59 PM PHT) of the shift start date.
 // Hours-only entries added by admins (no time in/out) stay on their date.
 const PH_OFF=8*3600e3;
 const utcWk=t=>{const d=new Date(t);const dow=(d.getUTCDay()+6)%7;return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-dow*864e5).toISOString().slice(0,10)};
@@ -1310,9 +1310,11 @@ const isUpworkCt=(pid,client,date)=>(ctFee(pid,client,date)||0)>0;
 const isOutsideCt=(pid,client,date)=>!isS2C(client)&&ctFee(pid,client,date)===0;
 const HHMM=/^\d{1,2}:\d{2}$/;
 function payAlloc(e){const h=+e.hours||0;if(!h||!e.date)return[];if(!HHMM.test(e.timeIn||''))return[{w:wkStart(e.date),h}];
+ // Not Upwork (outside clients, Speak2Connect, no contract): Philippine week, Monday 12:00 AM – Sunday 11:59 PM PHT, by the shift's start date
+ if(isS2C(e.client)||!isUpworkCt(e.pid,e.client,e.date))return[{w:wkStart(e.date),h}];
  const[y,mo,d]=e.date.split('-').map(Number),[hi,mi]=e.timeIn.split(':').map(Number);const st=Date.UTC(y,mo-1,d,hi,mi)-PH_OFF;const w1=utcWk(st);
  let dur=0;if(HHMM.test(e.timeOut||'')){const[ho,mm]=e.timeOut.split(':').map(Number);dur=ho*60+mm-(hi*60+mi);if(dur<=0)dur+=1440;dur*=60e3}
- if(!dur||isS2C(e.client)||!isUpworkCt(e.pid,e.client,e.date))return[{w:w1,h}];
+ if(!dur)return[{w:w1,h}];
  const B=Date.parse(addD(w1,7)+'T00:00:00Z');if(st+dur<=B)return[{w:w1,h}];const a=r2(h*(B-st)/dur);return[{w:w1,h:a},{w:addD(w1,7),h:r2(h-a)}].filter(x=>x.h>0)}
 const payH=(e,w)=>payAlloc(e).reduce((t,x)=>t+(x.w===w?x.h:0),0);
 const isS2C=c=>{const k=String(c||'').toLowerCase().replace(/[^a-z0-9]+/g,'');return k==='s2c'||k.startsWith('speak2connect')||k.startsWith('speaktoconnect')};
