@@ -65,6 +65,7 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 .chip{display:inline-block;padding:4px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:13px;margin:0 6px 6px 0}
 .tdays{padding:6px 2px 4px}.tdgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}.tday{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-width:0}.tday.off{opacity:.6}.tday.tot{background:var(--accBg);border-color:var(--acc)}
 @media(max-width:700px){.tdgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:560px){.tdgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.tdays .btn.link{white-space:normal;text-align:left}}
+.team-h .dots{min-width:36px;font-size:18px;line-height:1;padding:4px 8px}
 .chip .x{width:22px;height:22px;min-height:0;border-radius:99px;font-size:14px;line-height:1;padding:0;margin-left:6px;vertical-align:middle;display:inline-grid;place-items:center}
 .dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:0}.dl dt{color:var(--mute);font-size:14px}.dl dd{margin:0;font-weight:500}
 .badge{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--panel);white-space:nowrap}
@@ -679,26 +680,30 @@ const tsSubTabs=()=>`<div class="subtabs" role="tablist" aria-label="Timesheet v
 function teamsList(){const by={};Object.values(S.contracts||{}).forEach(c=>{if(c.status==='ended'||isS2C(c.client))return;const p=S.people[c.pid];if(!p||p.status==='inactive')return;
  const k=ckey(c.client);const t=by[k]=by[k]||{client:c.client,k,pids:new Set()};t.pids.add(c.pid)});return Object.values(by).filter(t=>t.pids.size>=2).sort((a,b)=>a.client.localeCompare(b.client))}
 function teamDaysHTML(es,w,client,name,pid,ncol){const days=[...Array(7)].map((_,i)=>{const d=addD(w,i);const xs=es.filter(e=>e.date===d).sort((a,b)=>(a.timeIn||'').localeCompare(b.timeIn||''));return{d,xs,h:r2(xs.reduce((a,e)=>a+(+e.hours||0),0))}});const tot=r2(days.reduce((a,x)=>a+x.h,0));
- return`<tr class="sub"><td colspan="${ncol}"><div class="tdays"><div class="small mute" style="margin-bottom:8px">${esc(name)} · ${esc(client)} · daily hours, week of ${esc(fmtD(w))} – ${esc(fmtDY(addD(w,6)))}</div>
- <div class="tdgrid">${days.map((x,i)=>`<div class="tday${x.h?'':' off'}"><span class="small mute">${DAYS[i]} ${pd(x.d).getDate()}</span><b>${x.h?hrs(x.h):'–'}</b>${x.xs.filter(e=>e.timeIn).map(e=>`<span class="small mute">${esc(fmtT(e.timeIn))}–${esc(fmtT(e.timeOut))}</span>`).join('')}</div>`).join('')}<div class="tday tot"><span class="small mute">Total</span><b>${hrs(tot)}</b></div></div>
+ return`<tr class="sub"><td colspan="${ncol}"><div class="tdays"><div class="small mute" style="margin-bottom:8px">${esc(name)} · ${esc(client)} · daily hours, ${pd(w).getDay()===1?'week':'pay period'} of ${esc(fmtD(w))} – ${esc(fmtDY(addD(w,6)))}</div>
+ <div class="tdgrid">${days.map((x,i)=>`<div class="tday${x.h?'':' off'}"><span class="small mute">${WDAY[pd(x.d).getDay()].slice(0,3)} ${pd(x.d).getDate()}</span><b>${x.h?hrs(x.h):'–'}</b>${x.xs.filter(e=>e.timeIn).map(e=>`<span class="small mute">${esc(fmtT(e.timeIn))}–${esc(fmtT(e.timeOut))}</span>`).join('')}</div>`).join('')}<div class="tday tot"><span class="small mute">Total</span><b>${hrs(tot)}</b></div></div>
  <div style="margin-top:8px"><button class="btn link sm" style="padding:0;min-height:0" data-act="teamToAgent" data-id="${esc(pid)}">Open all of ${esc(name)}'s entries in By agent</button></div></div></td></tr>`}
 function teamsHTML(){const w=ui.aweek;const prev=!!ui.tsPrev,n=+ui.tsPrevN||4;const pw=prev?[...Array(n)].map((_,i)=>addD(w,-7*(i+1))):[];if(prev)needWeeks(pw);
- const rp=ui.rp;const loading=prev&&(!rp||pw.some(x=>!(x in rp.cache)));const hOf=(es,pid,k)=>r2(es.filter(e=>e.pid===pid&&ckey(e.client)===k).reduce((a,e)=>a+(+e.hours||0),0));
- const cur=entries().filter(e=>inWeek(e,w));const past=x=>Object.values((rp&&rp.cache[x])||{}).filter(e=>inWeek(e,x));const ts=teamsList();
+ const rp=ui.rp;const hOf=(es,pid,k)=>r2(es.filter(e=>e.pid===pid&&ckey(e.client)===k).reduce((a,e)=>a+(+e.hours||0),0));
+ const ts=teamsList();const anyTp=ts.some(t=>tpList(t.k).length);const nb=[addD(w,-7),w,addD(w,7),...pw.flatMap(x=>[addD(x,-7),addD(x,7)])];if(anyTp)needWeeks(nb);
+ const pool=()=>{const m={};nb.concat(pw).forEach(x=>Object.entries((rp&&rp.cache[x])||{}).forEach(([id,e])=>{m[id]={id,...e}}));entries().forEach(e=>{m[e.id]=e});return Object.values(m)};
+ const all=anyTp?pool():null;
+ const inTeamWk=(e,x)=>{const day=tpDay(ckey(e.client),e.date);return day!=null?tpWk(e.date,day)===x:inWeek(e,x)};
+ const cur=anyTp?all.filter(e=>inTeamWk(e,w)):entries().filter(e=>inWeek(e,w));const past=x=>anyTp?all.filter(e=>inTeamWk(e,x)):Object.values((rp&&rp.cache[x])||{}).filter(e=>inWeek(e,x));
  const head=`<section class="card"><div class="row sp"><div><h2>Teams</h2><p class="mute small">Clients with 2 or more agents on an active contract, and each agent's hours for that client.</p></div><div class="row" style="gap:10px"><button class="btn sm bulge deep" data-act="addH">+ Add hours</button>${wkNav('aweek')}</div></div>${tsSubTabs()}
  <div class="row sp" style="margin:14px 0 4px"><span class="small mute">${ts.length} team${ts.length===1?'':'s'} · week of ${esc(fmtD(w))} – ${esc(fmtDY(addD(w,6)))}</span>
  <span class="row" style="gap:10px"><label class="row small" style="gap:6px;flex-wrap:nowrap"><input type="checkbox" id="tsPrev"${prev?' checked':''}> Show previous weeks</label>${prev?`<select id="tsPrevN" style="width:auto" aria-label="How many previous weeks">${[4,8,12].map(x=>`<option value="${x}"${n===x?' selected':''}>${x} weeks</option>`).join('')}</select>`:''}</span></div>`;
  if(!ts.length)return head+`<div class="empty">No teams yet. A team shows up here when 2 or more agents have an active contract with the same client.</div></section>`;
- if(loading)return head+`<div class="empty">Loading previous weeks…</div></section>`;
+ {const need=[...(prev?pw:[]),...(anyTp?nb:[])];const r=ui.rp;if(need.length&&(!r||need.some(x=>!(x in r.cache))))return head+`<div class="empty">Loading timesheets…</div></section>`}
  const cols=`<th class="n">This week</th>${pw.map(x=>`<th class="n">${esc(fmtD(x).split(', ')[1]||fmtD(x))}</th>`).join('')}${prev?'<th class="n">Weekly avg</th>':''}`;
  const cards=ts.map(t=>{const pids=[...t.pids].sort((a,b)=>(S.people[a]?.name||'').localeCompare(S.people[b]?.name||''));const pcache=pw.map(past);
-  const ncol=2+pw.length+(prev?1:0);
+  const ncol=2+pw.length+(prev?1:0);const tp=tpPeriod(t.k,w);
   const rows=pids.map(pid=>{const h=hOf(cur,pid,t.k);const ek=t.k+'|'+pid;const open=!!(ui.teamExp||{})[ek];const ph=pcache.map(es=>hOf(es,pid,t.k));const avg=ph.length?r2(ph.reduce((a,b)=>a+b,0)/ph.length):0;const p=S.people[pid]||{};
    return`<tr><td data-l="Agent"><span class="row" style="gap:8px;flex-wrap:nowrap">${avatarHTML(p,'xs')}<button class="btn link" style="padding:0;min-height:0;font-weight:700;text-align:left" data-act="teamOpen" data-id="${esc(pid)}" data-k="${esc(ek)}" aria-expanded="${open}" title="Show daily hours for ${esc(t.client)}">${open?'▾':'▸'}&nbsp;${esc(p.name||'Agent')}</button>${vpTag(pid)}${p.isManager?'<span class="badge acc">Manager</span>':''}</span></td>
-   <td class="n" data-l="This week">${h?`<b>${hrs(h)}</b>`:'<span class="mute">0 h</span>'}</td>${ph.map((x,i)=>`<td class="n" data-l="${esc(fmtD(pw[i]))}">${x?hrs(x):'<span class="mute">–</span>'}</td>`).join('')}${prev?`<td class="n" data-l="Weekly avg">${hrs(avg)}</td>`:''}</tr>${open?teamDaysHTML(cur.filter(e=>e.pid===pid&&ckey(e.client)===t.k),w,t.client,p.name||'Agent',pid,ncol):''}`}).join('');
+   <td class="n" data-l="This week">${h?`<b>${hrs(h)}</b>`:'<span class="mute">0 h</span>'}</td>${ph.map((x,i)=>`<td class="n" data-l="${esc(fmtD(pw[i]))}">${x?hrs(x):'<span class="mute">–</span>'}</td>`).join('')}${prev?`<td class="n" data-l="Weekly avg">${hrs(avg)}</td>`:''}</tr>${open?teamDaysHTML(cur.filter(e=>e.pid===pid&&ckey(e.client)===t.k),tp?tp.s:w,t.client,p.name||'Agent',pid,ncol):''}`}).join('');
   const tot=r2(pids.reduce((a,pid)=>a+hOf(cur,pid,t.k),0));const ptot=pcache.map(es=>r2(pids.reduce((a,pid)=>a+hOf(es,pid,t.k),0)));const pavg=ptot.length?r2(ptot.reduce((a,b)=>a+b,0)/ptot.length):0;
-  return`<div class="team"><div class="row sp team-h"><div><b style="font-size:17px">${esc(t.client)}</b> <span class="small mute">· ${pids.length} agents</span></div><span><span class="small mute">This week </span><b>${hrs(tot)}</b></span></div>
-  <div class="scroll"><table class="stack"><thead><tr><th>Agent</th>${cols}</tr></thead><tbody>${rows}</tbody><tbody class="ttot"><tr><td data-l="Team"><b>Team total</b></td><td class="n" data-l="This week"><b>${hrs(tot)}</b></td>${ptot.map((x,i)=>`<td class="n" data-l="${esc(fmtD(pw[i]))}"><b>${hrs(x)}</b></td>`).join('')}${prev?`<td class="n" data-l="Weekly avg"><b>${hrs(pavg)}</b></td>`:''}</tr></tbody></table></div></div>`}).join('');
+  return`<div class="team"><div class="row sp team-h"><div><b style="font-size:17px">${esc(t.client)}</b> <span class="small mute">· ${pids.length} agents</span>${tp?`<div class="small" style="margin-top:2px"><span class="badge acc">Pay period ${WDAY[tp.day].slice(0,3)}–${WDAY[(tp.day+6)%7].slice(0,3)}</span> <span class="mute">${esc(fmtD(tp.s))} – ${esc(fmtD(tp.e))}</span></div>`:''}</div><span class="row" style="gap:8px;flex-wrap:nowrap"><span><span class="small mute">${tp?'This pay period ':'This week '}</span><b>${hrs(tot)}</b></span><button class="btn sm ghost dots" data-act="tpOpen" data-k="${esc(t.k)}" data-id="${esc(t.client)}" aria-label="Pay period options for ${esc(t.client)}" title="Edit pay period">⋯</button></span></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Agent</th>${tp?cols.replace('>This week<','>This pay period<'):cols}</tr></thead><tbody>${rows}</tbody><tbody class="ttot"><tr><td data-l="Team"><b>Team total</b></td><td class="n" data-l="This week"><b>${hrs(tot)}</b></td>${ptot.map((x,i)=>`<td class="n" data-l="${esc(fmtD(pw[i]))}"><b>${hrs(x)}</b></td>`).join('')}${prev?`<td class="n" data-l="Weekly avg"><b>${hrs(pavg)}</b></td>`:''}</tr></tbody></table></div></div>`}).join('');
  return head+`<div class="teams">${cards}</div></section>`}
 function adminTsHTML(){if(ui.tsSub==='teams')return teamsHTML();return adminTsAgentsHTML()}
 function adminTsAgentsHTML(){const w=ui.aweek;const es=entries().filter(e=>inWeek(e,w));const fs=people('freelancer');const by={};es.forEach(e=>(by[e.pid]=by[e.pid]||[]).push(e));
@@ -777,7 +782,16 @@ async function addAgent(form){const fd=Object.fromEntries(new FormData(form));co
  if(!await W(()=>col('people').doc(id).set(doc),`${name} added`))return;ui.addAg={done:id,doc,pw};paint('modalBody',modalBody())}
 function openModal(m){ui.modal=m;$('#modal').innerHTML=`<div class="overlay" data-act="closeOverlay"><div class="modal" role="dialog" aria-modal="true"><div class="row sp"><h2>${esc(m.title)}</h2><button class="x" data-act="closeModal" aria-label="Close">×</button></div><div id="modalBody">${modalBody()}</div></div></div>`}
 function closeModal(){ui.modal=null;$('#modal').innerHTML=''}
+function tpModalHTML(m){const k=m.k,rs=tpList(k);const f=ui.tpForm||{};const day=f.day!=null?+f.day:(tpDay(k,today())??1);
+ const nextOn=d=>{const t=today();return addD(t,(d-pd(t).getDay()+7)%7)};const from=f.from||nextOn(day);
+ return`<form id="tpForm" data-k="${esc(k)}" data-client="${esc(m.client)}"><p class="small mute" style="margin-top:0">Choose the day this team's pay week starts. It only changes payroll for <b>${esc(m.client)}</b> hours; other clients keep Monday – Sunday. Shifts count by their Philippine start date.</p>
+ <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:start"><label class="f"><span class="req">Week starts on</span><select name="day" id="tpDay">${WDAY.map((n,i)=>[i,n]).sort((a,b)=>((a[0]+6)%7)-((b[0]+6)%7)).map(([i,n])=>`<option value="${i}"${i===day?' selected':''}>${n} – ${WDAY[(i+6)%7]}</option>`).join('')}</select></label>
+ <label class="f"><span class="req">Applies from</span><input name="from" id="tpFrom" type="date" required value="${esc(from)}"><small>Past dates are OK. Best on a ${WDAY[day]} so the first pay period is a full week.</small></label></div>
+ <p class="small mute">Each pay period is paid in the payroll week that holds most of its days. Payslips already generated don't change until you click <b>Generate</b> again; released payslips are never changed.</p>
+ ${rs.length?`<div class="f"><span>Pay period history</span><div class="scroll"><table class="stack small"><thead><tr><th>From</th><th>Week</th><th></th></tr></thead><tbody>${rs.map(r=>`<tr><td data-l="From">${r.from?fmtDY(r.from):'Start'}</td><td data-l="Week">${WDAY[+r.day]} – ${WDAY[(+r.day+6)%7]}</td><td class="n"><button type="button" class="x" data-act="tpDel" data-k="${esc(r.from)}" aria-label="Remove pay period change from ${esc(r.from)}">×</button></td></tr>`).join('')}</tbody></table></div><small>Removing a change makes those dates use the pay period before it (Monday – Sunday if none).</small></div>`:''}
+ <div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button><button class="btn acc" type="submit">Save pay period</button></div></form>`}
 function modalBody(){const m=ui.modal;if(!m)return'';
+ if(m.type==='tp')return tpModalHTML(m);
  if(m.type==='slip'){const p=S.payslips[m.id];if(!p)return'<p class="mute">This payslip was removed.</p>';const adm=view()==='admin';
   return slipHTML(p)+`<div class="row sp" style="margin-top:14px"><span class="row"><button class="btn ghost" data-act="copySlip" data-id="${m.id}">Copy as text</button>${adm&&isPayroll()?`<button class="btn ghost" data-act="tagVP" data-id="${esc(p.pid)}">${hasTag(p.pid,'vp')?'Remove VP tag':'Tag as VP'}</button>`:''}</span>${adm?`<div class="row"><button class="btn ghost" data-act="editSlip" data-id="${m.id}">Edit</button><button class="btn acc" data-act="release" data-id="${m.id}">${p.status==='released'?'Unrelease':'Release to freelancer'}</button></div>`:''}</div>`}
  if(m.type==='addAgent'){const a=ui.addAg||{};if(a.done){const p=S.people[a.done]||a.doc||{};return`<div class="notice" role="status"><div><b>${esc(p.name)} has been added.</b> Send them these sign-in details privately. When they first sign in, they'll be asked to set their own password, then fill in their profile.</div></div>
@@ -925,7 +939,10 @@ const ACT={
  addHRow:()=>{const a=ui.addH;const used=new Set(a.rows.map(r=>ckey(r.client)));const c=addHClients(a.pid,ui.aweek).find(x=>!used.has(ckey(x)));if(!c)return;a.rows.push({client:c,fixed:false});addHPaint();setTimeout(()=>$(`[data-ahsel="${a.rows.length-1}"]`)?.focus(),0)},
  addHRm:d=>{const a=ui.addH;const r=a.rows[+d.k];if(!r||r.fixed)return;Object.keys(a.vals).filter(k=>k.startsWith(ckey(r.client)+'|')).forEach(k=>delete a.vals[k]);a.rows.splice(+d.k,1);addHPaint()},
  addHSave:()=>{if(!ui.busy)addHSave()},
- tsSub:d=>{ui.tsSub=d.k;renderData()},teamOpen:d=>{ui.teamExp=ui.teamExp||{};ui.teamExp[d.k]=!ui.teamExp[d.k];renderData()},teamToAgent:d=>{ui.tsSub='agents';renderData();ACT.cmpOpen(d)},
+ tsSub:d=>{ui.tsSub=d.k;renderData()},teamOpen:d=>{ui.teamExp=ui.teamExp||{};ui.teamExp[d.k]=!ui.teamExp[d.k];renderData()},tpOpen:d=>{ui.tpForm={};openModal({type:'tp',k:d.k,client:d.id,title:'Pay period · '+d.id})},
+ tpDel:async d=>{const m=ui.modal;if(!m||m.type!=='tp')return;const tp={...(S.settings.teamPeriods||{})};tp[m.k]=tpList(m.k).filter(r=>r.from!==d.k);if(!tp[m.k].length)delete tp[m.k];
+  if(await W(()=>db.doc('settings/app').set({...S.settings,teamPeriods:tp}),'Pay period change removed')){S.settings.teamPeriods=tp;const b=$('#modalBody');if(b)b.innerHTML=modalBody();renderData()}},
+ teamToAgent:d=>{ui.tsSub='agents';renderData();ACT.cmpOpen(d)},
  cmpPick:()=>{const i=$('#cmpFile');if(i){i.value='';i.click()}},cmpClose:()=>{ui.cmp=null;renderData()},cmpCsv:()=>cmpDownload(),cmpWeek:()=>{if(ui.cmp&&ui.cmp.from){ui.aweek=wkStart(ui.cmp.from);render()}},
  cmpOpen:d=>{ui.expanded[d.id]=true;renderData();setTimeout(()=>{const r=document.querySelector(`#atList tr[data-act=expand][data-id="${CSS.escape(d.id)}"]`);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1600)}},50)},
  expand:d=>{ui.expanded[d.id]=!ui.expanded[d.id];renderData()},
@@ -1007,7 +1024,7 @@ const ACT={
   await W(()=>col('rates').doc(k).set({pid:d.pid,client:d.client,rate:cur&&cur.rate!=null?cur.rate:null,unit:u,wkendRate:cur&&cur.wkendRate!=null?cur.wkendRate:null,updatedAt:Date.now()}).then(()=>syncContract(d.pid,d.client,{agentUnit:u})),`${d.client}: now ${u==='php_wk'?'PHP per week (40-hour week)':'USD per hour'}${cur&&cur.rate!=null?'. Check the rate amount':''}`)},
  rateMenu:d=>{ui.rateMenu=ui.rateMenu===d.k?'':d.k;paint('apList',adminPayHTML())},
  generate:async()=>{if(ui.busy||!isPayroll())return;const w=ui.pweek,end=addD(w,6);const fx=+S.settings.fx||0;const by={};
-  entries().forEach(e=>{const h=payH(e,w);if(!h)return;const m=by[e.pid]=by[e.pid]||{};const ck=ckey(e.client);const c=ctAt(e.pid,e.client,e.date);const hr=c&&c.rateHist&&c.rateHist.length&&numSet(c.agentRate);const k=hr?`${ck}|${+c.agentRate}|${c.agentUnit}`:ck;const o=(m[k]=m[k]||{client:e.client,ck,hours:0,we:0,last:'',...(hr?{rate:+c.agentRate,unit:c.agentUnit==='php_wk'?'php_wk':'usd_h'}:{})});o.hours+=h;if(e.date>o.last)o.last=e.date;const dw=pd(e.date).getDay();if(dw===0||dw===6)o.we+=h});
+  (await entriesAround(w)).forEach(e=>{const h=r2(payHT(e,w));if(!h)return;const m=by[e.pid]=by[e.pid]||{};const ck=ckey(e.client);const c=ctAt(e.pid,e.client,e.date);const hr=c&&c.rateHist&&c.rateHist.length&&numSet(c.agentRate);const k=hr?`${ck}|${+c.agentRate}|${c.agentUnit}`:ck;const o=(m[k]=m[k]||{client:e.client,ck,hours:0,we:0,last:'',...(hr?{rate:+c.agentRate,unit:c.agentUnit==='php_wk'?'php_wk':'usd_h'}:{})});o.hours+=h;if(e.date>o.last)o.last=e.date;const dw=pd(e.date).getDay();if(dw===0||dw===6)o.we+=h});
   const pids=Object.keys(by);if(!pids.length){toast('No timesheets in this cutoff yet.');return}ui.busy=true;renderData();let made=0,kept=0;
   for(const pid of pids){const id=`${pid}__${w}`;const ex=S.payslips[id];if(ex&&ex.status==='released'){kept++;continue}
    const lines=[];const mg=Object.values(by[pid]).filter(l=>l.ck===ckey(MGR_CLIENT)).sort((a,b)=>b.last.localeCompare(a.last));if(mg.length){const o=otOf(pid,w);let cut=r2(mg.reduce((a,l)=>a+l.hours,0)-o.paid);for(const l of mg){if(cut<=0)break;const x=Math.min(l.hours,cut);const fw=Math.min(l.we,x);l.we=r2(l.we-fw);l.hours=r2(l.hours-x);cut=r2(cut-x)}}
@@ -1034,7 +1051,9 @@ const ACT={
  closeModal:()=>closeModal(),closeOverlay:(d,e)=>{if(e.target.classList.contains('overlay'))closeModal()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACT[b.dataset.act];if(f){if(b.tagName==='A')return;f(b.dataset,e)}});
-document.addEventListener('submit',e=>{if(e.target.id==='loginForm'){e.preventDefault();login(e.target)}if(e.target.id==='ctForm'){e.preventDefault();saveContract(e.target)}if(e.target.id==='agAddForm'){e.preventDefault();addAgent(e.target)}});
+document.addEventListener('submit',e=>{if(e.target.id==='loginForm'){e.preventDefault();login(e.target)}if(e.target.id==='ctForm'){e.preventDefault();saveContract(e.target)}if(e.target.id==='tpForm'){e.preventDefault();(async()=>{const f=e.target,k=f.dataset.k,client=f.dataset.client;const day=+f.day.value,from=f.from.value;if(!from){toast('Choose the date it applies from.');return}
+  const tp={...(S.settings.teamPeriods||{})};tp[k]=[...tpList(k).filter(r=>r.from!==from),{from,day}];
+  if(await W(()=>db.doc('settings/app').set({...S.settings,teamPeriods:tp}),`${client}: pay week now ${WDAY[day]} – ${WDAY[(day+6)%7]} from ${fmtDY(from)}`)){S.settings.teamPeriods=tp;closeModal();renderData()}})()}if(e.target.id==='agAddForm'){e.preventDefault();addAgent(e.target)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(ui.rateMenu){ui.rateMenu='';paint('apList',adminPayHTML());return}if(ui.modal)closeModal();else if(ui.bellOpen){ui.bellOpen=false;renderData()}}});
 const val=t=>t.type==='checkbox'?t.checked:t.value;
 function onField(e){const t=e.target,ds=t.dataset;
@@ -1324,6 +1343,20 @@ function payAlloc(e){const h=+e.hours||0;if(!h||!e.date)return[];if(!HHMM.test(e
  if(!dur)return[{w:w1,h}];
  const B=Date.parse(addD(w1,7)+'T00:00:00Z');if(st+dur<=B)return[{w:w1,h}];const a=r2(h*(B-st)/dur);return[{w:w1,h:a},{w:addD(w1,7),h:r2(h-a)}].filter(x=>x.h>0)}
 const payH=(e,w)=>payAlloc(e).reduce((t,x)=>t+(x.w===w?x.h:0),0);
+// ---- Team pay periods (settings/app.teamPeriods[ckey] = [{from, day}]): day is the week start day (0 Sun … 6 Sat), from the date given.
+// A team period counts whole shifts by their Philippine start date and is paid in the payroll week (Monday) that holds most of its days.
+const WDAY=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const tpList=k=>((S.settings.teamPeriods||{})[k]||[]).slice().sort((a,b)=>(a.from||'').localeCompare(b.from||''));
+function tpDay(k,date){let d=null;for(const r of tpList(k))if(!r.from||r.from<=date)d=+r.day;return d==null||d===1?null:d}
+const tpStart=(date,day)=>{const g=pd(date).getDay();return addD(date,-((g-day+7)%7))};
+const tpWk=(date,day)=>wkStart(addD(tpStart(date,day),3));
+function tpPeriod(k,w){const day=tpDay(k,addD(w,3));if(day==null)return null;const s=tpStart(addD(w,3),day);return{day,s,e:addD(s,6)}}
+const tpAny=()=>Object.values(S.settings.teamPeriods||{}).some(a=>(a||[]).some(r=>+r.day!==1));
+// payroll hours of an entry in week w, with team pay periods applied
+function payHT(e,w){if(!isS2C(e.client)){const day=tpDay(ckey(e.client),e.date);if(day!=null)return tpWk(e.date,day)===w?(+e.hours||0):0}return payH(e,w)}
+// entries for payroll week w plus the weeks either side (team periods can reach into them)
+async function entriesAround(w){const m=Object.fromEntries(entries().map(e=>[e.id,e]));if(!tpAny()||!db)return Object.values(m);
+ for(const x of [addD(w,-7),w,addD(w,7)]){try{const q=await col('timesheets').where('wk','==',x).get();q.docs.forEach(d=>{m[d.id]={id:d.id,...d.data()}})}catch(err){console.error('entriesAround',err)}}return Object.values(m)}
 const isS2C=c=>{const k=String(c||'').toLowerCase().replace(/[^a-z0-9]+/g,'');return k==='s2c'||k.startsWith('speak2connect')||k.startsWith('speaktoconnect')};
 const hhmm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const durTxt=ms=>{const m=Math.max(0,Math.floor(ms/60000));const h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
@@ -1388,7 +1421,7 @@ function discordHTML(){const h=ui.hookDraft||{};const fld=(k,l,what)=>`<div clas
  <p class="small mute" style="margin:0">Posts are sent from the GitHub Pages site. The claude.ai preview can't reach Discord.</p></div>`}
 function paintAgents(){const el=$('#agList');if(el)el.innerHTML=agentsHTML()}
 document.addEventListener('input',onField);
-document.addEventListener('change',async e=>{const t=e.target;
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='tpDay'&&ui.modal&&ui.modal.type==='tp'){ui.tpForm={day:+t.value};const b=$('#modalBody');if(b)b.innerHTML=modalBody();return}
  if(t.id==='ahAgent'&&ui.addH){ui.addH={pid:t.value,rows:t.value?addHInit(t.value):[],vals:{},note:ui.addH.note};addHPaint('ahAgent');return}
  if(t.dataset&&t.dataset.ahsel!=null&&ui.addH){const a=ui.addH,r=a.rows[+t.dataset.ahsel];if(r){Object.keys(a.vals).filter(k=>k.startsWith(ckey(r.client)+'|')).forEach(k=>delete a.vals[k]);r.client=t.value}addHPaint();return}
  if(t.id==='cmpFile'&&t.files&&t.files[0]){loadCmp(t.files[0]);return}
