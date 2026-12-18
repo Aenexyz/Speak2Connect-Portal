@@ -63,6 +63,8 @@ tr.grp td{background:var(--panel);padding:10px 12px;border-bottom:1px solid var(
 .sr{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .lede{font-size:17px}
 .chip{display:inline-block;padding:4px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:13px;margin:0 6px 6px 0}
+.tdays{padding:6px 2px 4px}.tdgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}.tday{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-width:0}.tday.off{opacity:.6}.tday.tot{background:var(--accBg);border-color:var(--acc)}
+@media(max-width:700px){.tdgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:560px){.tdgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.tdays .btn.link{white-space:normal;text-align:left}}
 .chip .x{width:22px;height:22px;min-height:0;border-radius:99px;font-size:14px;line-height:1;padding:0;margin-left:6px;vertical-align:middle;display:inline-grid;place-items:center}
 .dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:0}.dl dt{color:var(--mute);font-size:14px}.dl dd{margin:0;font-weight:500}
 .badge{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--panel);white-space:nowrap}
@@ -676,6 +678,10 @@ async function addHSave(){const a=ui.addH,w=ui.aweek,err=$('#ahErr');const fail=
 const tsSubTabs=()=>`<div class="subtabs" role="tablist" aria-label="Timesheet view" style="margin:12px 0 0">${[['agents','By agent'],['teams','Teams']].map(([k,l])=>`<button role="tab" data-act="tsSub" data-k="${k}" aria-selected="${(ui.tsSub||'agents')===k}">${l}</button>`).join('')}</div>`;
 function teamsList(){const by={};Object.values(S.contracts||{}).forEach(c=>{if(c.status==='ended'||isS2C(c.client))return;const p=S.people[c.pid];if(!p||p.status==='inactive')return;
  const k=ckey(c.client);const t=by[k]=by[k]||{client:c.client,k,pids:new Set()};t.pids.add(c.pid)});return Object.values(by).filter(t=>t.pids.size>=2).sort((a,b)=>a.client.localeCompare(b.client))}
+function teamDaysHTML(es,w,client,name,pid,ncol){const days=[...Array(7)].map((_,i)=>{const d=addD(w,i);const xs=es.filter(e=>e.date===d).sort((a,b)=>(a.timeIn||'').localeCompare(b.timeIn||''));return{d,xs,h:r2(xs.reduce((a,e)=>a+(+e.hours||0),0))}});const tot=r2(days.reduce((a,x)=>a+x.h,0));
+ return`<tr class="sub"><td colspan="${ncol}"><div class="tdays"><div class="small mute" style="margin-bottom:8px">${esc(name)} · ${esc(client)} · daily hours, week of ${esc(fmtD(w))} – ${esc(fmtDY(addD(w,6)))}</div>
+ <div class="tdgrid">${days.map((x,i)=>`<div class="tday${x.h?'':' off'}"><span class="small mute">${DAYS[i]} ${pd(x.d).getDate()}</span><b>${x.h?hrs(x.h):'–'}</b>${x.xs.filter(e=>e.timeIn).map(e=>`<span class="small mute">${esc(fmtT(e.timeIn))}–${esc(fmtT(e.timeOut))}</span>`).join('')}</div>`).join('')}<div class="tday tot"><span class="small mute">Total</span><b>${hrs(tot)}</b></div></div>
+ <div style="margin-top:8px"><button class="btn link sm" style="padding:0;min-height:0" data-act="teamToAgent" data-id="${esc(pid)}">Open all of ${esc(name)}'s entries in By agent</button></div></div></td></tr>`}
 function teamsHTML(){const w=ui.aweek;const prev=!!ui.tsPrev,n=+ui.tsPrevN||4;const pw=prev?[...Array(n)].map((_,i)=>addD(w,-7*(i+1))):[];if(prev)needWeeks(pw);
  const rp=ui.rp;const loading=prev&&(!rp||pw.some(x=>!(x in rp.cache)));const hOf=(es,pid,k)=>r2(es.filter(e=>e.pid===pid&&ckey(e.client)===k).reduce((a,e)=>a+(+e.hours||0),0));
  const cur=entries().filter(e=>inWeek(e,w));const past=x=>Object.values((rp&&rp.cache[x])||{}).filter(e=>inWeek(e,x));const ts=teamsList();
@@ -686,9 +692,10 @@ function teamsHTML(){const w=ui.aweek;const prev=!!ui.tsPrev,n=+ui.tsPrevN||4;co
  if(loading)return head+`<div class="empty">Loading previous weeks…</div></section>`;
  const cols=`<th class="n">This week</th>${pw.map(x=>`<th class="n">${esc(fmtD(x).split(', ')[1]||fmtD(x))}</th>`).join('')}${prev?'<th class="n">Weekly avg</th>':''}`;
  const cards=ts.map(t=>{const pids=[...t.pids].sort((a,b)=>(S.people[a]?.name||'').localeCompare(S.people[b]?.name||''));const pcache=pw.map(past);
-  const rows=pids.map(pid=>{const h=hOf(cur,pid,t.k);const ph=pcache.map(es=>hOf(es,pid,t.k));const avg=ph.length?r2(ph.reduce((a,b)=>a+b,0)/ph.length):0;const p=S.people[pid]||{};
-   return`<tr><td data-l="Agent"><span class="row" style="gap:8px;flex-wrap:nowrap">${avatarHTML(p,'xs')}<button class="btn link" style="padding:0;min-height:0;font-weight:700;text-align:left" data-act="teamOpen" data-id="${esc(pid)}">${esc(p.name||'Agent')}</button>${vpTag(pid)}${p.isManager?'<span class="badge acc">Manager</span>':''}</span></td>
-   <td class="n" data-l="This week">${h?`<b>${hrs(h)}</b>`:'<span class="mute">0 h</span>'}</td>${ph.map((x,i)=>`<td class="n" data-l="${esc(fmtD(pw[i]))}">${x?hrs(x):'<span class="mute">–</span>'}</td>`).join('')}${prev?`<td class="n" data-l="Weekly avg">${hrs(avg)}</td>`:''}</tr>`}).join('');
+  const ncol=2+pw.length+(prev?1:0);
+  const rows=pids.map(pid=>{const h=hOf(cur,pid,t.k);const ek=t.k+'|'+pid;const open=!!(ui.teamExp||{})[ek];const ph=pcache.map(es=>hOf(es,pid,t.k));const avg=ph.length?r2(ph.reduce((a,b)=>a+b,0)/ph.length):0;const p=S.people[pid]||{};
+   return`<tr><td data-l="Agent"><span class="row" style="gap:8px;flex-wrap:nowrap">${avatarHTML(p,'xs')}<button class="btn link" style="padding:0;min-height:0;font-weight:700;text-align:left" data-act="teamOpen" data-id="${esc(pid)}" data-k="${esc(ek)}" aria-expanded="${open}" title="Show daily hours for ${esc(t.client)}">${open?'▾':'▸'}&nbsp;${esc(p.name||'Agent')}</button>${vpTag(pid)}${p.isManager?'<span class="badge acc">Manager</span>':''}</span></td>
+   <td class="n" data-l="This week">${h?`<b>${hrs(h)}</b>`:'<span class="mute">0 h</span>'}</td>${ph.map((x,i)=>`<td class="n" data-l="${esc(fmtD(pw[i]))}">${x?hrs(x):'<span class="mute">–</span>'}</td>`).join('')}${prev?`<td class="n" data-l="Weekly avg">${hrs(avg)}</td>`:''}</tr>${open?teamDaysHTML(cur.filter(e=>e.pid===pid&&ckey(e.client)===t.k),w,t.client,p.name||'Agent',pid,ncol):''}`}).join('');
   const tot=r2(pids.reduce((a,pid)=>a+hOf(cur,pid,t.k),0));const ptot=pcache.map(es=>r2(pids.reduce((a,pid)=>a+hOf(es,pid,t.k),0)));const pavg=ptot.length?r2(ptot.reduce((a,b)=>a+b,0)/ptot.length):0;
   return`<div class="team"><div class="row sp team-h"><div><b style="font-size:17px">${esc(t.client)}</b> <span class="small mute">· ${pids.length} agents</span></div><span><span class="small mute">This week </span><b>${hrs(tot)}</b></span></div>
   <div class="scroll"><table class="stack"><thead><tr><th>Agent</th>${cols}</tr></thead><tbody>${rows}</tbody><tbody class="ttot"><tr><td data-l="Team"><b>Team total</b></td><td class="n" data-l="This week"><b>${hrs(tot)}</b></td>${ptot.map((x,i)=>`<td class="n" data-l="${esc(fmtD(pw[i]))}"><b>${hrs(x)}</b></td>`).join('')}${prev?`<td class="n" data-l="Weekly avg"><b>${hrs(pavg)}</b></td>`:''}</tr></tbody></table></div></div>`}).join('');
@@ -918,7 +925,7 @@ const ACT={
  addHRow:()=>{const a=ui.addH;const used=new Set(a.rows.map(r=>ckey(r.client)));const c=addHClients(a.pid,ui.aweek).find(x=>!used.has(ckey(x)));if(!c)return;a.rows.push({client:c,fixed:false});addHPaint();setTimeout(()=>$(`[data-ahsel="${a.rows.length-1}"]`)?.focus(),0)},
  addHRm:d=>{const a=ui.addH;const r=a.rows[+d.k];if(!r||r.fixed)return;Object.keys(a.vals).filter(k=>k.startsWith(ckey(r.client)+'|')).forEach(k=>delete a.vals[k]);a.rows.splice(+d.k,1);addHPaint()},
  addHSave:()=>{if(!ui.busy)addHSave()},
- tsSub:d=>{ui.tsSub=d.k;renderData()},teamOpen:d=>{ui.tsSub='agents';renderData();ACT.cmpOpen(d)},
+ tsSub:d=>{ui.tsSub=d.k;renderData()},teamOpen:d=>{ui.teamExp=ui.teamExp||{};ui.teamExp[d.k]=!ui.teamExp[d.k];renderData()},teamToAgent:d=>{ui.tsSub='agents';renderData();ACT.cmpOpen(d)},
  cmpPick:()=>{const i=$('#cmpFile');if(i){i.value='';i.click()}},cmpClose:()=>{ui.cmp=null;renderData()},cmpCsv:()=>cmpDownload(),cmpWeek:()=>{if(ui.cmp&&ui.cmp.from){ui.aweek=wkStart(ui.cmp.from);render()}},
  cmpOpen:d=>{ui.expanded[d.id]=true;renderData();setTimeout(()=>{const r=document.querySelector(`#atList tr[data-act=expand][data-id="${CSS.escape(d.id)}"]`);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1600)}},50)},
  expand:d=>{ui.expanded[d.id]=!ui.expanded[d.id];renderData()},
