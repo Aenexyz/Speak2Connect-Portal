@@ -269,8 +269,11 @@ const isPayroll=()=>!!(sess.admin&&sess.admin.role==='payroll');
 // Freelancers who can switch to payroll access after signing in as a freelancer (SHA-256 of the lower-case email).
 const PAY_SWITCH=new Set(["1e3bc6eb2e536f00d248de7e30c8393d54e405226528822a82ad47bd78c2a693", "ecb27260f02d2fe2cfb24f7bf86183475b429e332a4f4971259ed5d5e4667fcc", "72b43baeec10f608bcbc156d3f1f9054072d71b2d21de1505f6dd11c670f4e3c", "ef2cfd0256b9e52c97ff54865bbc1a5c850c03288a81174c48a53dcd391fd47d"]);
 const payOk={};
+// Which staff access a signed-in freelancer may switch to: 'payroll' (listed emails), 'admin' (managers), or null.
+function switchRole(fid){const p=S.people[fid];if(!p||p.status==='inactive')return null;if(canSwitchPay(fid))return'payroll';const e=String(p.email||'').trim().toLowerCase();if(e&&payOk[e]!==false)return null;return p.isManager?'admin':null}
+const roleName=r=>r==='payroll'?'Payroll':'Admin';
 function canSwitchPay(fid){const p=S.people[fid];if(!p||!p.email)return false;const e=String(p.email).trim().toLowerCase();
- if(payOk[e]===undefined){payOk[e]=null;sha256(e).then(h=>{payOk[e]=PAY_SWITCH.has(h);if(payOk[e]||sess.admin&&sess.admin.via)render()})}return payOk[e]===true}
+ if(payOk[e]===undefined){payOk[e]=null;sha256(e).then(h=>{payOk[e]=PAY_SWITCH.has(h);if(payOk[e]||sess.admin&&sess.admin.via||(p.isManager&&sess.fid===fid))render()})}return payOk[e]===true}
 async function sha256(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const saveSess=()=>LS.set('snl.sess',sess);
 const wk0=wkStart(today());
@@ -325,7 +328,7 @@ function makeSummary(a){const role=(a.role==='Other'?a.roleOther:ROLES[a.role])|
 const makeHead=a=>`${a.role==='Other'?(a.roleOther||'Remote professional'):a.role} · ${+a.years||0} yr${+a.years===1?'':'s'} experience · ${a.location}`;
 
 function view(){
- if(sess.admin&&sess.admin.via){const p=S.people[sess.fid];if(sess.admin.via!==sess.fid||(p&&(canSwitchPay(sess.fid),payOk[String(p.email||'').trim().toLowerCase()]===false))){delete sess.admin;if(sess.mode==='admin')sess.mode='freelancer';saveSess()}}
+ if(sess.admin&&sess.admin.via){const p=S.people[sess.fid];if(sess.admin.via!==sess.fid||(p&&(sess.admin.role==='payroll'?(canSwitchPay(sess.fid),payOk[String(p.email||'').trim().toLowerCase()]===false):(!p.isManager||p.status==='inactive')))){delete sess.admin;if(sess.mode==='admin')sess.mode='freelancer';saveSess()}}
  if((location.hash==='#admin'||ui.adminLogin)&&!sess.admin)return'adminLogin';
  if(sess.mode==='admin'&&sess.admin)return'admin';
  if(sess.mode==='freelancer'&&sess.fid){if(!loaded||(db&&!GOT.has('me:'+sess.fid)))return'loading';const p=S.people[sess.fid];if(!p)return'login';return p.onboarded&&!ui.editing?'freelancer':'onboard'}
@@ -388,7 +391,7 @@ function header(v){const p=v==='admin'?{name:sess.admin.name}:S.people[v==='clie
  return `<header class="top"><div class="brand"><img src="${EMB}" alt=""><div><b>Speak2Connect</b><span>PORTAL</span></div></div>
  <div class="who"><span class="pill">${label} · ${esc(p.name||'')}</span>
  ${v==='admin'?`<button class="btn sm bell" data-act="bell" aria-label="Notifications"><span class="lbl">Notifications</span><span class="ico" aria-hidden="true">🔔</span><i id="bellN"${unread?'':' hidden'}>${unread}</i></button><button class="btn sm hdisc" data-act="discordOpen">Discord</button>`:''}
- ${(v==='freelancer'&&canSwitchPay(sess.fid))||(v==='admin'&&sess.admin.via)?`<div class="rswitch" role="group" aria-label="Switch access"><button data-act="roleSwitch" data-k="freelancer" aria-pressed="${v==='freelancer'}">Freelancer</button><button data-act="roleSwitch" data-k="payroll" aria-pressed="${v==='admin'}">Payroll</button></div>`:''}
+ ${(()=>{const r=v==='freelancer'?switchRole(sess.fid):v==='admin'&&sess.admin.via?sess.admin.role:null;return r?`<div class="rswitch" role="group" aria-label="Switch access"><button data-act="roleSwitch" data-k="freelancer" aria-pressed="${v==='freelancer'}">Freelancer</button><button data-act="roleSwitch" data-k="staff" aria-pressed="${v==='admin'}">${roleName(r)}</button></div>`:''})()}
  ${v==='freelancer'?`<button class="btn sm" data-act="tourStart" aria-haspopup="dialog">How it works</button>`:''}<button class="btn sm" data-act="signout">Sign out</button></div></header>`}
 const ICON={client:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
  freelancer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/></svg>'};
@@ -886,7 +889,7 @@ const ACT={
  leaveAdmin:()=>{ui.loginMode='signin';ui.resetSent=false;ui.pending=null;ui.adminLogin=false;history.replaceState(null,'',location.pathname+location.search);render()},
  toggle:()=>{const v=view();if(v==='admin'){sess.mode=sess.fid?'freelancer':''}else if(!sess.admin){ui.adminLogin=true}else{sess.mode='admin'}ui.bellOpen=false;closeModal();saveSess();render()},
  tourStart:()=>{ui.bellOpen=false;ui.tour=0;tourShow()},tourNext:()=>{if(ui.tour==null)return;if(ui.tour>=tourSteps().length-1)return tourEnd();ui.tour++;tourShow()},tourBack:()=>{if(ui.tour>0){ui.tour--;tourShow()}},tourEnd:()=>tourEnd(),
- roleSwitch:d=>{if(d.k==='payroll'){if(view()!=='freelancer'||!canSwitchPay(sess.fid))return;if(ui.tour!=null)tourEnd();const p=S.people[sess.fid]||{};sess.admin={name:p.name||p.email,v:2,role:'payroll',via:sess.fid};sess.mode='admin';ui.atab='agents';closeModal();saveSess();render();toast('Switched to payroll access')}
+ roleSwitch:d=>{if(d.k==='staff'){const r=view()==='freelancer'?switchRole(sess.fid):null;if(!r)return;if(ui.tour!=null)tourEnd();const p=S.people[sess.fid]||{};sess.admin={name:p.name||p.email,v:2,role:r,via:sess.fid};sess.mode='admin';ui.atab='agents';closeModal();saveSess();render();toast(`Switched to ${r==='payroll'?'payroll':'admin'} access`)}
   else if(sess.admin&&sess.admin.via){delete sess.admin;sess.mode='freelancer';ui.bellOpen=false;closeModal();saveSess();render();toast('Switched to your freelancer account')}},
  signout:()=>{if(ui.tour!=null)tourEnd();if(sess.admin&&sess.admin.via){delete sess.admin;delete sess.fid}ui.loginMode='signin';ui.resetSent=false;ui.pending=null;const v=view();if(v==='admin'){delete sess.admin;ui.adminLogin=false}else if(v==='client')delete sess.cid;else delete sess.fid;sess.mode='';ui.ts=null;ui.availOpen=false;closeModal();saveSess();render()},
  tab:d=>{if(view()==='admin'){ui.atab=d.k;if(d.k==='reports'&&ui.rp){const cut=addD(wkStart(today()),-7);for(const w of Object.keys(ui.rp.cache))if(w>=cut)delete ui.rp.cache[w];ui.rp.err=''}}else ui.ftab=d.k;ui.confirm='';render()},
